@@ -6161,6 +6161,19 @@
     renderGithubTarget();
   }
 
+  function syncGithubBranchField(branch) {
+    const input = $("gh-branch");
+    if (!input) return;
+    const next = (branch || "main").trim() || "main";
+    if (input.value !== next) input.value = next;
+  }
+
+  function readGithubBranch() {
+    const input = $("gh-branch");
+    const typed = input ? input.value.trim() : "";
+    return typed || (githubTarget && githubTarget.branch) || "main";
+  }
+
   function renderGithubTarget() {
     const target = $("gh-target");
     if (!target) return;
@@ -6168,8 +6181,11 @@
       target.textContent = "Select a repository to push your current project.";
       return;
     }
+    const branch = readGithubBranch();
+    githubTarget.branch = branch;
+    syncGithubBranchField(branch);
     const full = githubTarget.owner + "/" + githubTarget.repo;
-    target.textContent = "Pushing to " + full + " (" + (githubTarget.branch || "main") + ").";
+    target.textContent = "Pushing to " + full + " (" + branch + ").";
     target.title = full;
   }
 
@@ -6286,6 +6302,7 @@
       });
       row.addEventListener("click", () => {
         githubTarget = { owner: repo.owner, repo: repo.name, branch: repo.defaultBranch || "main", create: false };
+        syncGithubBranchField(githubTarget.branch);
         rememberGithubTarget(state.project?.id, githubTarget);
         renderGithubTarget();
         renderRepoList();
@@ -6320,10 +6337,14 @@
       ] });
       if (!choices) return;
       target = { owner: state.settings.githubLogin || "", repo: choices.repo.trim(), description: choices.description.trim(), privateRepo: choices.visibility !== "public", branch: "main", create: true };
+      syncGithubBranchField("main");
     }
     if (!target || !target.owner || !target.repo) return toast("Choose a repository first.");
+    target = { ...target, branch: readGithubBranch() };
+    if (githubTarget) githubTarget.branch = target.branch;
+    rememberGithubTarget(projectId, { owner: target.owner, repo: target.repo, branch: target.branch, create: false });
     await flushSaves();
-    $("gh-result").textContent = createNew ? "Creating and pushing…" : "Pushing…";
+    $("gh-result").textContent = createNew ? "Creating and pushing…" : ("Pushing to " + target.branch + "…");
     $("gh-push").disabled = true;
     try {
       const started = await api("POST", "/api/github/push/start", {
@@ -7797,6 +7818,14 @@
     const ghSignIn = $("gh-oauth") || $("gh-signin");
     if (ghSignIn) ghSignIn.addEventListener("click", () => signIn());
     $("gh-filter").addEventListener("input", renderRepoList);
+    if ($("gh-branch")) {
+      $("gh-branch").addEventListener("input", () => {
+        if (!githubTarget) return;
+        githubTarget.branch = readGithubBranch();
+        rememberGithubTarget(state.project?.id, githubTarget);
+        renderGithubTarget();
+      });
+    }
     $("gh-forget").addEventListener("click", () => {
       api("POST", "/api/github/token", { token: "" }).then(() => {
         state.settings.tokenSet = false;

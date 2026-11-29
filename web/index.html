@@ -705,6 +705,10 @@
           <h3>Push project</h3>
           <p class="gh-hint">Publishes project files, including binary files. Build folders and most hidden files are excluded; supported Git configuration files are included.</p>
           <p id="gh-target">Select a repository to push your current project.</p>
+          <label class="gh-field">Branch
+            <input id="gh-branch" type="text" value="main" spellcheck="false" autocomplete="off" placeholder="main or a new branch name">
+          </label>
+          <p class="gh-hint">Existing branch updates in place. A new name creates that branch on GitHub when you push.</p>
           <label class="gh-field">Commit message
             <input id="gh-message" type="text" value="Update from Lark" spellcheck="false">
           </label>
