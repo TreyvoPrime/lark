@@ -1,97 +1,48 @@
-name: Publish Lark 4.8.9
-
+name: Build and attach Lark 4.8.9 release assets
 on:
   workflow_dispatch:
-
+    inputs:
+      source_ref:
+        description: Release source branch
+        required: true
+        default: cursor/github-browser-signin-2488
 permissions:
-  contents: write
-
-concurrency:
-  group: lark-release-4-8-9
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cursor/github-browser-signin-2488
-
+          ref: ${{ inputs.source_ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
           cache: false
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnu
-
       - name: Install release tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nsis python3-pil zip gcc-mingw-w64-x86-64
-
-      - name: Build 4.8.9 release packages
+        run: sudo apt-get update && sudo apt-get install -y nsis p7zip-full python3-pil zip gcc-mingw-w64-x86-64
+      - name: Build and verify packages
         env:
           LARK_RELEASE_TAG: v4.8.9
           LARK_UPDATE_BASE: https://github.com/TreyvoPrime/lark/releases/download/v4.8.9
-          LARK_UPDATE_NOTES: >-
-            Lark 4.8.9 replaces pasted GitHub personal access tokens with Sign in with GitHub
-            in your default system browser.
+          LARK_UPDATE_NOTES: Lark 4.8.9 replaces pasted GitHub personal access tokens with Sign in with GitHub in your default system browser.
         run: |
-          test "$(sed -n 's/.*VERSION = \"\([^\"]*\)\".*/\1/p' src/lark/Settings.java | head -1)" = 4.8.9
+          test "$(sed -n 's/.*VERSION = "\([^"]*\)".*/\1/p' src/lark/Settings.java | head -1)" = 4.8.9
           ./packaging/make-release.sh
           python3 test/release-artifacts.py
           test "$(find release -maxdepth 1 -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.sha256' -o -name 'update.json' \) | wc -l)" = 18
-
-      - name: Publish GitHub release v4.8.9
+      - name: Attach all verified update packages to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES='Lark 4.8.9 replaces pasted GitHub personal access tokens with Sign in with GitHub in your default system browser.
-
-### GitHub
-- Primary action is **Sign in with GitHub**
-- Authorization opens in your default system browser
-- Pasted personal access tokens are no longer accepted
-
-### Downloads
-Full release assets (Desktop Setup, Executable, platform zips, update packages, checksums, `update.json`).'
-          assets=(
-            release/LarkDesktopSetup.exe
-            release/LarkDesktopSetup.exe.sha256
-            release/lark-desktop-windows.zip
-            release/lark-desktop-windows.zip.sha256
-            release/lark-desktop-mac.zip
-            release/lark-desktop-mac.zip.sha256
-            release/lark-desktop-linux.zip
-            release/lark-desktop-linux.zip.sha256
-            release/lark-desktop-update.zip
-            release/lark-executable-windows.zip
-            release/lark-executable-windows.zip.sha256
-            release/lark-executable-update.zip
-            release/lark-windows.zip
-            release/lark-mac.zip
-            release/lark-linux.zip
-            release/lark.zip
-            release/lark-update.zip
-            release/update.json
-          )
-          for asset in "${assets[@]}"; do
-            test -s "$asset"
-          done
-          if gh release view v4.8.9 --repo TreyvoPrime/lark >/dev/null 2>&1; then
-            gh release upload v4.8.9 "${assets[@]}" --repo TreyvoPrime/lark --clobber
-          else
-            gh release create v4.8.9 "${assets[@]}" \
-              --repo TreyvoPrime/lark \
-              --target cursor/github-browser-signin-2488 \
-              --title "Lark 4.8.9" \
-              --notes "$NOTES"
-          fi
+          gh release view v4.8.9 --repo TreyvoPrime/lark
+          gh release upload v4.8.9 release/*.zip release/*.exe release/*.sha256 release/update.json --repo TreyvoPrime/lark --clobber
