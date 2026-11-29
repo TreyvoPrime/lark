@@ -190,7 +190,21 @@ public final class Terminal {
                     .map(Map.Entry::getValue).findFirst().orElse("");
             if (findGit(searchPath, windows)) {
                 append("Git detected on PATH.\n");
-                append("New branch: git add . && git commit -m \"message\" && git checkout -b name && git push -u origin HEAD\n");
+                String root = gitToplevel(cwd);
+                if (root != null && !samePath(root, cwd.toString())) {
+                    // Git walked up to a parent folder (often the user home). Project commands would
+                    // stage unrelated files until this project gets its own repository.
+                    append("Warning: Git root is " + root + " — not this project folder.\n");
+                    append("Fix here first: git init\n");
+                    append("Then: git add . && git commit -m \"message\" && git remote add origin https://github.com/USER/REPO.git && git push -u origin HEAD\n");
+                } else if (root == null) {
+                    append("No Git repo in this folder yet: git init\n");
+                    append("Then: git add . && git commit -m \"message\" && git remote add origin https://github.com/USER/REPO.git && git push -u origin HEAD\n");
+                } else {
+                    append("Publish branch: git add . && git commit -m \"message\" && git push -u origin HEAD\n");
+                    append("New branch: git checkout -b name && git push -u origin HEAD\n");
+                    append("If origin is missing: git remote add origin https://github.com/USER/REPO.git\n");
+                }
             } else {
                 append("Git was not found on PATH; install Git or update PATH.\n");
             }
@@ -209,6 +223,37 @@ public final class Terminal {
             }
             return false;
         }
+
+        /** Returns the Git toplevel for cwd, or null when this folder is not inside a repository. */
+        static String gitToplevel(Path cwd) {
+            Process git = null;
+            try {
+                ProcessBuilder builder = new ProcessBuilder("git", "--no-optional-locks", "rev-parse", "--show-toplevel");
+                builder.directory(cwd.toFile()).redirectErrorStream(true);
+                builder.environment().put("GIT_TERMINAL_PROMPT", "0");
+                git = builder.start();
+                if (!git.waitFor(2, TimeUnit.SECONDS)) {
+                    git.destroyForcibly();
+                    return null;
+                }
+                if (git.exitValue() != 0) return null;
+                String out = new String(git.getInputStream().readNBytes(4096), StandardCharsets.UTF_8).strip();
+                return out.isBlank() ? null : out;
+            } catch (Exception ignored) {
+                return null;
+            } finally {
+                if (git != null) git.destroy();
+            }
+        }
+
+        static boolean samePath(String a, String b) {
+            try {
+                return Path.of(a).toAbsolutePath().normalize().equals(Path.of(b).toAbsolutePath().normalize());
+            } catch (RuntimeException e) {
+                return a != null && a.equalsIgnoreCase(b);
+            }
+        }
+
 
         synchronized boolean beginGitCheck() {
             if (done || gitChecking || System.currentTimeMillis() - lastGitCheck < 3000) return false;
