@@ -332,6 +332,7 @@ public final class GitHub {
         Api ref = call(token, "GET", repoPath + "/git/ref/heads/" + branchPath(branch), null);
         String parent = null;
         String baseTree = null;
+        boolean createNewBranch = false;
         boolean empty = ref.status == 409 || messageHas(ref, "empty");
         if (!empty && ref.status == 404) {
             Api refs = call(token, "GET", repoPath + "/git/refs", null);
@@ -359,10 +360,24 @@ public final class GitHub {
             baseTree = tree == null ? null : tree.str("sha");
         } else if (!empty) {
             if (ref.status == 404) {
-                throw new RequestFail(404, "The branch " + branch + " isn't on " + owner + "/" + repo
-                        + ". The default branch is " + defaultBranch + ".");
+                // Branch is missing: create it from the default branch tip on push.
+                Api defaultRef = call(token, "GET", repoPath + "/git/ref/heads/" + branchPath(defaultBranch), null);
+                if (defaultRef.status != 200 || defaultRef.obj == null) {
+                    throw new RequestFail(404, "The branch " + branch + " isn't on " + owner + "/" + repo
+                            + ", and the default branch " + defaultBranch + " could not be read either.");
+                }
+                Json.Obj object = defaultRef.obj.obj("object");
+                parent = object == null ? null : object.str("sha");
+                if (parent == null) throw new RequestFail(502, "GitHub didn't return the default-branch commit.");
+                Api commit = call(token, "GET", repoPath + "/git/commits/" + enc(parent), null);
+                expectOk(token, commit);
+                Json.Obj tree = commit.obj.obj("tree");
+                baseTree = tree == null ? null : tree.str("sha");
+                createNewBranch = true;
+                progress.accept("Creating branch " + branch + " from " + defaultBranch + "...");
+            } else {
+                expectOk(token, ref);
             }
-            expectOk(token, ref);
         }
 
         progress.accept("Preparing " + files.size() + " project files...");
@@ -407,8 +422,8 @@ public final class GitHub {
         String url = commitRes.obj.str("html_url");
         if (sha == null) throw new RequestFail(502, "GitHub didn't return a commit.");
 
-        progress.accept("Updating the branch...");
-        if (parent == null) {
+        progress.accept(createNewBranch ? "Creating the branch..." : "Updating the branch...");
+        if (parent == null || createNewBranch) {
             Json.Obj refBody = new Json.Obj().put("ref", "refs/heads/" + branch).put("sha", sha);
             expectOk(token, call(token, "POST", repoPath + "/git/refs", refBody.write()));
         } else {

@@ -188,7 +188,12 @@ public final class Terminal {
             append("— Lark terminal — " + cwd + "\n");
             String searchPath = env.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))
                     .map(Map.Entry::getValue).findFirst().orElse("");
-            append(findGit(searchPath, windows) ? "Git detected on PATH.\n" : "Git was not found on PATH; install Git or update PATH.\n");
+            if (findGit(searchPath, windows)) {
+                append("Git detected on PATH.\n");
+                append("New branch: git add . && git commit -m \"message\" && git checkout -b name && git push -u origin HEAD\n");
+            } else {
+                append("Git was not found on PATH; install Git or update PATH.\n");
+            }
             if (windows) append("Type commands below. Example: dir   or   javac -version\n\n");
             else append("Type commands below. Example: ls   or   javac -version\n\n");
         }

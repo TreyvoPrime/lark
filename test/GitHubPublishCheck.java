@@ -21,6 +21,7 @@ public final class GitHubPublishCheck {
         Files.writeString(project.resolve(".gitignore"), "build/\n");
         Files.createDirectories(project.resolve("build")); Files.writeString(project.resolve("build/generated.txt"), "generated");
         AtomicBoolean created = new AtomicBoolean(), initialized = new AtomicBoolean(), patched = new AtomicBoolean();
+        AtomicBoolean createdFeature = new AtomicBoolean();
         AtomicReference<String> error = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -38,6 +39,15 @@ public final class GitHubPublishCheck {
                 } else if (path.equals("/repos/owner/demo/git/ref/heads/trunk") && method.equals("GET")) {
                     if (!initialized.get()) { status = 409; response = "{\"message\":\"Git Repository is empty.\"}"; }
                     else response = "{\"object\":{\"sha\":\"parent\"}}";
+                } else if (path.equals("/repos/owner/demo/git/ref/heads/treyvo") && method.equals("GET")) {
+                    status = 404; response = "{\"message\":\"Not Found\"}";
+                } else if (path.equals("/repos/owner/demo/git/refs") && method.equals("GET")) {
+                    response = "[{\"ref\":\"refs/heads/trunk\",\"object\":{\"sha\":\"parent\"}}]";
+                } else if (path.equals("/repos/owner/demo/git/refs") && method.equals("POST")) {
+                    Json.Obj data = Json.parseObj(body);
+                    if (!data.str("ref").equals("refs/heads/treyvo") || !data.str("sha").equals("feature-commit"))
+                        throw new AssertionError("feature branch ref");
+                    createdFeature.set(true); status = 201;
                 } else if (path.startsWith("/repos/owner/demo/contents/") && method.equals("PUT")) {
                     Json.Obj data = Json.parseObj(body);
                     byte[] expected = path.endsWith("/Main.java") ? source.getBytes(StandardCharsets.UTF_8)
@@ -62,8 +72,10 @@ public final class GitHubPublishCheck {
                     }
                     if (!foundBinary || !foundIgnore) throw new AssertionError("project files missing");
                     response = "{\"sha\":\"tree\"}"; status = 201;
-                } else if (path.equals("/repos/owner/demo/git/commits") && method.equals("POST")) { response = "{\"sha\":\"commit\",\"html_url\":\"https://github.com/owner/demo/commit/commit\"}"; status = 201; }
-                else if (path.equals("/repos/owner/demo/git/refs/heads/trunk") && method.equals("PATCH")) {
+                } else if (path.equals("/repos/owner/demo/git/commits") && method.equals("POST")) {
+                    String sha = body.contains("Branch work") ? "feature-commit" : "commit";
+                    response = "{\"sha\":\"" + sha + "\",\"html_url\":\"https://github.com/owner/demo/commit/" + sha + "\"}"; status = 201;
+                } else if (path.equals("/repos/owner/demo/git/refs/heads/trunk") && method.equals("PATCH")) {
                     if (Json.parseObj(body).has("force")) throw new AssertionError("force push");
                     patched.set(true);
                 } else { status = 500; error.set("Unexpected " + method + " " + path); }
@@ -93,7 +105,12 @@ public final class GitHubPublishCheck {
             if (patched.get()) throw new AssertionError("Cancelled push updated branch");
             try { github.push(new Projects(settings), "publish-test", "owner", "demo", "trunk", "Initial", true, "", true); throw new AssertionError("existing repo accepted as new"); }
             catch (RequestFail expected) { if (expected.status != 409) throw expected; }
-            System.out.println("GitHub repository creation and empty-repository initialization checks passed.");
+            java.util.List<String> featureStages = new java.util.ArrayList<>();
+            Json.Obj feature = github.push(new Projects(settings), "publish-test", "owner", "demo", "treyvo", "Branch work", false, "", true, featureStages::add);
+            if (!"treyvo".equals(feature.str("branch")) || !createdFeature.get() || error.get() != null)
+                throw new AssertionError("feature branch push: " + error.get());
+            if (featureStages.stream().noneMatch(x -> x.contains("Creating branch treyvo"))) throw new AssertionError("Missing create-branch progress");
+            System.out.println("GitHub repository creation, empty-repository initialization, and new-branch push checks passed.");
         } finally { server.stop(0); Projects.deleteTree(project); }
     }
 }
