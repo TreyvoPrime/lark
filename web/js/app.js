@@ -6183,50 +6183,33 @@
     return "";
   }
 
-  async function saveToken() {
-    const token = $("gh-token").value.trim();
-    if (!token) return toast("Paste the token from GitHub first.");
-    $("gh-wait").textContent = "Checking that token with GitHub…";
-    try {
-      const data = await api("POST", "/api/github/token", { token: token });
-      state.settings.tokenSet = Boolean(data.login);
-      state.settings.githubLogin = data.login || "";
-      $("gh-token").value = "";
-      $("gh-wait").textContent = "";
-      showGithub();
-      if (data.login) {
-        toast("Connected as @" + data.login);
-        loadRepos();
-      }
-    } catch (err) {
-      $("gh-wait").textContent = err.message;
-      toast(err.message);
-    }
-  }
-
   async function signIn() {
     const button = $("gh-oauth") || $("gh-signin");
-    if (button.disabled) return;
+    if (!button || button.disabled) return;
     button.disabled = true;
-    const popup = window.open("", "lark-github", "width=540,height=760");
-    $("gh-wait").textContent = "GitHub is opening. Authorize Lark there and choose repository access.";
+    $("gh-wait").textContent = "Opening your default browser. Sign in on GitHub, then come back here.";
     try {
       const before = await api("GET", "/api/github/status");
       const data = await api("POST", "/api/github/login");
-      if (popup) popup.location.href = data.url;
-      else {
+      if (data.url) {
         const link = document.createElement("a");
-        link.href = data.url; link.target = "_blank"; link.rel = "noopener";
+        link.href = data.url;
+        link.target = "_blank";
+        link.rel = "noopener";
         link.textContent = "Open GitHub sign-in";
-        $("gh-wait").replaceChildren("The browser blocked the sign-in window. ", link);
+        $("gh-wait").replaceChildren(
+          "Your browser should open GitHub. If it didn't, ",
+          link,
+          "."
+        );
       }
       window.clearInterval(githubPoll);
       let ticks = 0;
       githubPoll = window.setInterval(async () => {
         ticks += 1;
-        if (ticks > 90) {
+        if (ticks > 120) {
           window.clearInterval(githubPoll);
-          $("gh-wait").textContent = "Still waiting. If you closed the window, click Sign in again.";
+          $("gh-wait").textContent = "Still waiting. If you closed the browser tab, click Sign in with GitHub again.";
           return;
         }
         try {
@@ -6245,8 +6228,8 @@
         }
       }, 1000);
     } catch (err) {
-      if (popup) popup.close();
       $("gh-wait").textContent = err.message;
+      toast(err.message);
     } finally {
       button.disabled = false;
     }
@@ -7813,25 +7796,8 @@
     $("scrim").addEventListener("click", closeDrawer);
     const ghSignIn = $("gh-oauth") || $("gh-signin");
     if (ghSignIn) ghSignIn.addEventListener("click", () => signIn());
-    $("gh-create-token").addEventListener("click", () => {
-      window.open(
-        "https://github.com/settings/tokens/new?description=Lark&scopes=repo",
-        "_blank",
-        "noopener"
-      );
-      $("gh-wait").textContent = "After GitHub shows the token, copy it, come back here, and paste it below.";
-      $("gh-token").focus();
-    });
-    $("gh-save").addEventListener("click", () => saveToken());
-    $("gh-token").addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        saveToken();
-      }
-    });
     $("gh-filter").addEventListener("input", renderRepoList);
     $("gh-forget").addEventListener("click", () => {
-      $("gh-token").value = "";
       api("POST", "/api/github/token", { token: "" }).then(() => {
         state.settings.tokenSet = false;
         state.settings.githubLogin = "";

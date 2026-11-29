@@ -680,17 +680,9 @@
       <section id="gh-signed-out">
         <p class="gh-lead">Connect once to list repos, clone, and push this project.</p>
         <div class="gh-connect">
-          <button type="button" id="gh-create-token" class="gh-btn primary">Create a GitHub token</button>
-          <p class="gh-hint">Opens GitHub with repo access checked. Generate a classic token, then paste it here.</p>
-          <label class="gh-field">Token
-            <input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…">
-          </label>
-          <button type="button" id="gh-save" class="gh-btn primary">Connect</button>
+          <button type="button" id="gh-oauth" class="gh-btn primary">Sign in with GitHub</button>
+          <p class="gh-hint">Opens your default browser so you can authorize Lark. Lark never asks for a password or personal access token.</p>
           <p id="gh-wait" class="gh-wait"></p>
-          <details class="gh-alt">
-            <summary>Prefer browser sign-in?</summary>
-            <button type="button" id="gh-oauth" class="gh-btn">Sign in with browser</button>
-          </details>
         </div>
       </section>
       <section id="gh-signed-in" hidden>

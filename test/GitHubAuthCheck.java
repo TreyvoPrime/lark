@@ -12,6 +12,14 @@ public final class GitHubAuthCheck {
         check(github.oauthPage("unused", "", "", "").contains("Sign-in expired"));
         check(github.oauthPage("", state, "access_denied", "Cancelled").contains("Not signed in"));
         check(github.oauthPage("unused", state, "", "").contains("Sign-in expired"));
+        try {
+            github.saveToken("ghp_this_is_not_a_real_token_but_long_enough");
+            throw new AssertionError("Pasted tokens must be rejected");
+        } catch (RequestFail e) {
+            check(e.status == 400);
+            check(e.getMessage().contains("no longer accepts"));
+        }
+        check(github.saveToken("").bool("ok"));
         System.out.println("GitHub state checks passed");
     }
     private static void check(boolean result) {
