@@ -66,13 +66,28 @@ public final class AppWindow {
         return false;
     }
 
+    /**
+     * Open a URL in the user's default system browser — not Lark's Chromium/Edge
+     * app window. Used for GitHub sign-in so authorization happens outside Lark.
+     */
+    public static void openInSystemBrowser(String url) {
+        openDefaultBrowser(url);
+    }
+
     private static void openDefaultBrowser(String url) {
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 Desktop.getDesktop().browse(URI.create(url));
-            } else if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
-                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+                return;
             }
+        } catch (Exception ignored) {
+            // Fall through to a platform opener.
+        }
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        try {
+            if (os.contains("mac")) new ProcessBuilder("open", url).start();
+            else if (os.contains("win")) new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+            else new ProcessBuilder("xdg-open", url).start();
         } catch (Exception e) {
             System.out.println("Open this address in a browser: " + url);
         }

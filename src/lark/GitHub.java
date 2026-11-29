@@ -54,6 +54,7 @@ public final class GitHub {
         }
     }
 
+    /** Clears the GitHub session. Pasted personal access tokens are no longer accepted. */
     public synchronized Json.Obj saveToken(String token) {
         pendingState = "";
         pendingUntil = 0;
@@ -63,27 +64,7 @@ public final class GitHub {
             generation++;
             return new Json.Obj().put("ok", true).put("login", "");
         }
-        token = cleanToken(token);
-        if (token.length() < 20) {
-            throw new RequestFail(400, "That doesn't look like a complete GitHub token. Copy the whole token and paste it again.");
-        }
-        Api user = call(token, "GET", "/user", null);
-        if (user.status == 401 || user.status == 403) {
-            throw new RequestFail(401, explainRejectedToken(token, user));
-        }
-        expectOk(token, user);
-        String login = user.obj == null ? "" : user.obj.str("login", "");
-        if (login.isBlank()) throw new RequestFail(502, "GitHub didn't return an account name.");
-        settings.githubToken = token;
-        settings.githubLogin = login;
-        // A pasted personal access token does not expire the way app tokens do.
-        if (!token.startsWith("ghu_") && !token.startsWith("gho_")) {
-            settings.githubRefreshToken = "";
-            settings.githubTokenExpiresAt = 0;
-        }
-        settings.save();
-        generation++;
-        return new Json.Obj().put("ok", true).put("login", login);
+        throw new RequestFail(400, "Lark no longer accepts pasted GitHub tokens. Use Sign in with GitHub to connect in your browser.");
     }
 
     public void storeOAuthTokens(String accessToken, String refreshToken, long expiresInSeconds) {
@@ -615,8 +596,8 @@ public final class GitHub {
         if (res.status == 401 || res.status == 403) {
             message = explainRejectedToken(token, res);
         } else if (message.toLowerCase(Locale.ROOT).contains("resource not accessible")) {
-            message = "That GitHub token can see your account, but not this repository. "
-                    + "Create a classic token with the repo scope, or give a fine-grained token Contents access to the repos you need.";
+            message = "GitHub connected, but this account can't reach that repository. "
+                    + "Sign in again and grant Lark access to the repositories you need.";
         }
         int status = res.status == 401 ? 401 : (res.status >= 400 && res.status < 500 ? 400 : 502);
         throw new RequestFail(status, message);
@@ -644,20 +625,16 @@ public final class GitHub {
 
     private String explainRejectedToken(String token, Api res) {
         String raw = githubMessage(res).toLowerCase(Locale.ROOT);
-        if (token != null && token.startsWith("github_pat_")) {
-            return "GitHub rejected that fine-grained token. For Lark, create a classic token with the repo scope "
-                    + "(it starts with ghp_), then paste it here.";
-        }
         if (raw.contains("bad credentials") || raw.contains("invalid") || raw.contains("expired")
                 || raw.contains("requires authentication")) {
-            return "GitHub says that token is invalid or expired. Create a new classic token with the repo scope and paste it again.";
+            return "Your GitHub sign-in expired or was revoked. Open GitHub in Lark and sign in again.";
         }
         if (raw.contains("resource not accessible")) {
-            return "That token cannot reach the repositories Lark needs. Create a classic token with the repo scope.";
+            return "GitHub connected, but Lark can't reach those repositories. Sign in again and grant access.";
         }
         String message = githubMessage(res);
         if (message.isBlank() || message.startsWith("GitHub returned")) {
-            return "GitHub didn't accept that token. Create a classic token with the repo scope and try again.";
+            return "GitHub didn't accept this sign-in. Open GitHub in Lark and sign in again.";
         }
         return message;
     }

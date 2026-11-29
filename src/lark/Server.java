@@ -729,7 +729,10 @@ public final class Server {
             return;
         }
         if ("/api/github/login".equals(path) && "POST".equals(method)) {
-            sendJson(exchange, 200, github.beginLogin("http://127.0.0.1:" + port));
+            Json.Obj started = github.beginLogin("http://127.0.0.1:" + port);
+            String url = started.str("url", "");
+            if (url != null && !url.isBlank()) AppWindow.openInSystemBrowser(url);
+            sendJson(exchange, 200, started);
             return;
         }
         if ("/api/github/status".equals(path) && "GET".equals(method)) {
