@@ -3,11 +3,11 @@ const {fallback,selectPackages,fromReleases,fetchReleases} = require('../docs/re
 const release = (tag, assets, date = '2026-10-28T23:00:00Z') => ({tag_name:tag,published_at:date,draft:false,prerelease:false,assets});
 const asset = (name, tag, size = 10) => ({name,size,state:'uploaded',browser_download_url:`https://github.com/TreyvoPrime/lark/releases/download/${tag}/${name}`});
 async function run() {
-  assert.equal(fallback.latest.version,'4.0.13');
+  assert.equal(fallback.latest.version,'4.8.9');
   assert.equal(fallback.latest.updateOnly,false);
   assert.equal(selectPackages(fallback,'windows').length,3);
   assert.equal(selectPackages(fallback,'macos')[0].architecture,'Not specified');
-  assert.equal(selectPackages(fallback,'windows')[0].version,'4.0.13');
+  assert.equal(selectPackages(fallback,'windows')[0].version,'4.8.9');
   assert.equal(selectPackages(fallback,'windows',{mobile:true}).length, fallback.packages.some(p=>p.name==='lark-mobile-windows.zip') ? 1 : 0);
   assert(!fallback.packages.some(p=>p.name.includes('update')));
   const old=release('4.0',[asset('LarkDesktopSetup.exe','4.0',47622522)],'2026-10-28T20:00:00Z');

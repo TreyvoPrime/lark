@@ -29,11 +29,11 @@
       version: '3.9.7.36', packageVersion: '3.9.7.36', architecture: 'x64', verified: true, recommended: name === 'LarkDesktopSetup.exe' })),
     checkedAt: '2026-10-29T00:46:00Z', source: 'verified snapshot', stale: true
   };
-  const currentAssets = [["LarkDesktopSetup.exe", 47761159], ["lark-executable-windows.zip", 76298087], ["lark-desktop-windows.zip", 76465588], ["lark-desktop-mac.zip", 67618883], ["lark-desktop-linux.zip", 79368482], ["lark-mobile-windows.zip", 75389086], ["lark-mobile-mac.zip", 67621438], ["lark-mobile-linux.zip", 79371037]];
+  const currentAssets = [["LarkDesktopSetup.exe",48243815],["lark-executable-windows.zip",77048933],["lark-desktop-windows.zip",77216667],["lark-desktop-mac.zip",67736667],["lark-desktop-linux.zip",79486266]];
   const fallback = {
-    latest: { tag: 'v4.0.13', version: '4.0.13', url: repo + '/releases/tag/v4.0.13', updateOnly: false },
-    packages: currentAssets.map(([name, bytes]) => ({ ...definitions[name], name, bytes, url: assetUrl('v4.0.13', name), releaseTag: 'v4.0.13', releaseUrl: repo + '/releases/tag/v4.0.13', version: '4.0.13', packageVersion: null, architecture: 'Not specified', verified: false, recommended: name === 'LarkDesktopSetup.exe' })),
-    checkedAt: '2026-11-04T00:00:00Z', source: 'release snapshot', stale: true
+    latest: { tag: 'v4.8.9', version: '4.8.9', url: repo + '/releases/tag/v4.8.9', updateOnly: false },
+    packages: currentAssets.map(([name, bytes]) => ({ ...definitions[name], name, bytes, url: assetUrl('v4.8.9', name), releaseTag: 'v4.8.9', releaseUrl: repo + '/releases/tag/v4.8.9', version: '4.8.9', packageVersion: null, architecture: 'Not specified', verified: false, recommended: name === 'LarkDesktopSetup.exe' })),
+    checkedAt: '2026-11-29T16:53:22.529Z', source: 'release snapshot', stale: true
   };
   function validUrl(value, tag, name) {
     return typeof value === 'string' && value === assetUrl(tag, name);
