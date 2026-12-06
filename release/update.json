@@ -24,19 +24,19 @@
     "windows": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-executable-windows.zip"
   },
   "sha256": {
-    "any": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "windows": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "mac": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "linux": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "desktop": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "desktop-windows": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "desktop-mac": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "desktop-linux": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "lark-desktop-update.zip": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "lark-update.zip": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
-    "executable": "62f276c307ef17a5fa4165e5f3c31ed6b4ca330c1014af10724d02d3384469e4",
-    "executable-windows": "62f276c307ef17a5fa4165e5f3c31ed6b4ca330c1014af10724d02d3384469e4",
-    "lark-executable-update.zip": "62f276c307ef17a5fa4165e5f3c31ed6b4ca330c1014af10724d02d3384469e4",
-    "LarkDesktopSetup.exe": "5633359677fdc365f776b1a4c7cf343ede0c61acf2bddf22f9c0c416832ddd09"
+    "any": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "windows": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "mac": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "linux": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "desktop": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "desktop-windows": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "desktop-mac": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "desktop-linux": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "lark-desktop-update.zip": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "lark-update.zip": "3d678637390b6a795cf58441abe133cae131e3a71ccdaa90c0cad4357a2b5502",
+    "executable": "2c9245d5c3f4ebafd7109b067a3e5fff461a59efc482a12bf7781d0401ed234d",
+    "executable-windows": "2c9245d5c3f4ebafd7109b067a3e5fff461a59efc482a12bf7781d0401ed234d",
+    "lark-executable-update.zip": "2c9245d5c3f4ebafd7109b067a3e5fff461a59efc482a12bf7781d0401ed234d",
+    "LarkDesktopSetup.exe": "8833e13e983ea49b8a009ad506489c88fa1053195d00390e90f0da294054b106"
   }
 }

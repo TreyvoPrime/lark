@@ -34,6 +34,7 @@ enum UserEvent {
     SetFullscreen(bool),
     RestartBackend,
     CloseConfirmed,
+    CleanExit,
     OpenLogs,
 }
 
@@ -348,10 +349,14 @@ fn start_and_watch_backend(
                 if let Some(ref mut c) = *g {
                     if let Ok(Some(status)) = c.try_wait() {
                         if !handle.stopping.load(Ordering::SeqCst) {
-                            let _ = proxy.send_event(UserEvent::BackendFailed(format!(
-                                "Lark Java backend exited unexpectedly (code {:?}).",
-                                status.code()
-                            )));
+                            if ready_sent && status.success() {
+                                let _ = proxy.send_event(UserEvent::CleanExit);
+                            } else {
+                                let _ = proxy.send_event(UserEvent::BackendFailed(format!(
+                                    "Lark Java backend exited unexpectedly (code {:?}).",
+                                    status.code()
+                                )));
+                            }
                         }
                         break;
                     }
@@ -746,7 +751,7 @@ fn main() {
                     None
                 });
             }
-            Event::UserEvent(UserEvent::CloseConfirmed) => {
+            Event::UserEvent(UserEvent::CloseConfirmed | UserEvent::CleanExit) => {
                 save_window_state(&window);
                 backend.kill();
                 *control_flow = ControlFlow::Exit;
