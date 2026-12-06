@@ -1,0 +1,12 @@
+[package]
+name = "lark-chromatic"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "lark_chromatic"
+path = "src/lib.rs"
+
+[dependencies]
+lark-smartbuild = { path = "../smartbuild" }

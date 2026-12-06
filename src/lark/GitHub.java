@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -24,6 +25,7 @@ public final class GitHub {
     private volatile int generation;
     private String pendingState = "";
     private String pendingBase = "";
+    private String lastConvertedState = "";
     private long pendingUntil;
     private boolean expectInstall;
 
@@ -54,36 +56,13 @@ public final class GitHub {
         }
     }
 
-    public synchronized Json.Obj saveToken(String token) {
+    public synchronized Json.Obj signOut() {
         pendingState = "";
         pendingUntil = 0;
-        if (token == null || token.isBlank()) {
-            settings.clearGithubSession();
-            settings.save();
-            generation++;
-            return new Json.Obj().put("ok", true).put("login", "");
-        }
-        token = cleanToken(token);
-        if (token.length() < 20) {
-            throw new RequestFail(400, "That doesn't look like a complete GitHub token. Copy the whole token and paste it again.");
-        }
-        Api user = call(token, "GET", "/user", null);
-        if (user.status == 401 || user.status == 403) {
-            throw new RequestFail(401, explainRejectedToken(token, user));
-        }
-        expectOk(token, user);
-        String login = user.obj == null ? "" : user.obj.str("login", "");
-        if (login.isBlank()) throw new RequestFail(502, "GitHub didn't return an account name.");
-        settings.githubToken = token;
-        settings.githubLogin = login;
-        // A pasted personal access token does not expire the way app tokens do.
-        if (!token.startsWith("ghu_") && !token.startsWith("gho_")) {
-            settings.githubRefreshToken = "";
-            settings.githubTokenExpiresAt = 0;
-        }
+        settings.clearGithubSession();
         settings.save();
         generation++;
-        return new Json.Obj().put("ok", true).put("login", login);
+        return new Json.Obj().put("ok", true).put("login", "");
     }
 
     public void storeOAuthTokens(String accessToken, String refreshToken, long expiresInSeconds) {
@@ -111,6 +90,17 @@ public final class GitHub {
     }
 
     public synchronized Json.Obj beginLogin(String base) {
+        return beginLogin(base, false);
+    }
+
+    public synchronized Json.Obj beginLogin(String base, boolean resetApp) {
+        if (resetApp || (!settings.githubClientId.isBlank()
+                && settings.githubAppOrigin != null
+                && !settings.githubAppOrigin.isBlank()
+                && !supportsCallbackBase(settings.githubAppOrigin, base))) {
+            settings.clearGithubApp();
+            settings.save();
+        }
         String state = newState();
         pendingState = state;
         pendingBase = base;
@@ -125,24 +115,49 @@ public final class GitHub {
         return new Json.Obj().put("ok", true).put("url", url).put("generation", generation);
     }
 
+    private static boolean supportsCallbackBase(String appOrigin, String activeBase) {
+        if (activeBase == null || activeBase.isBlank()) return true;
+        if (activeBase.equals(appOrigin)) return true;
+        return ("http://127.0.0.1:" + Instance.defaultPort()).equals(activeBase)
+                || "http://127.0.0.1:43123".equals(activeBase)
+                || "http://127.0.0.1:43124".equals(activeBase)
+                || "http://127.0.0.1:8767".equals(activeBase);
+    }
+
     public Json.Obj status() {
         boolean tokenSet = settings.githubToken != null && !settings.githubToken.isBlank();
+        String installUrl = "";
+        if (settings.githubAppSlug != null && settings.githubAppSlug.matches("[A-Za-z0-9-]{1,80}")) {
+            installUrl = "https://github.com/apps/" + settings.githubAppSlug + "/installations/new";
+        }
         return new Json.Obj()
                 .put("ok", true)
                 .put("tokenSet", tokenSet)
                 .put("login", settings.githubLogin == null ? "" : settings.githubLogin)
-                .put("generation", generation);
+                .put("generation", generation)
+                .put("hasApp", settings.githubClientId != null && !settings.githubClientId.isBlank())
+                .put("installUrl", installUrl);
     }
 
     public synchronized String beginPage(String state) {
         if (!fresh(state)) return page("Sign-in expired", "<p>Close this window and click Sign in with GitHub again.</p>");
-        String appName = "Lark " + state.substring(0, 4);
+        String appName = "Lark IDE " + state.substring(0, Math.min(10, state.length()));
+        LinkedHashSet<String> callbackSet = new LinkedHashSet<>();
+        callbackSet.add(pendingBase + "/api/github/oauth");
+        callbackSet.add("http://127.0.0.1:" + Instance.defaultPort() + "/api/github/oauth");
+        callbackSet.add("http://127.0.0.1:43123/api/github/oauth");
+        callbackSet.add("http://127.0.0.1:43124/api/github/oauth");
+        callbackSet.add("http://127.0.0.1:8767/api/github/oauth");
+        Json.Arr callbacks = new Json.Arr();
+        for (String cb : callbackSet) {
+            callbacks.add(cb);
+        }
         Json.Obj manifest = new Json.Obj()
                 .put("name", appName)
                 .put("url", pendingBase + "/")
                 .put("description", "Lark edits Java on this computer and clones repositories you choose.")
                 .put("redirect_url", pendingBase + "/api/github/created/" + state)
-                .put("callback_urls", new Json.Arr().add(pendingBase + "/api/github/oauth"))
+                .put("callback_urls", callbacks)
                 .put("public", false)
                 .put("request_oauth_on_install", true)
                 .put("default_events", new Json.Arr())
@@ -150,30 +165,46 @@ public final class GitHub {
                 .put("hook_attributes", new Json.Obj().put("url", "https://lark.rocks/").put("active", false));
         return """
                 <!DOCTYPE html>
-                <html lang="en"><head><meta charset="utf-8"><title>Sign in to GitHub</title>
+                <html lang="en"><head><meta charset="utf-8"><title>Continue on GitHub</title>
                 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#12110f;color:#f3eee4;font-family:Inter,Segoe UI,sans-serif}
                 main{width:min(460px,calc(100% - 32px));background:#1c1a17;border:1px solid #322e28;border-radius:16px;padding:24px}
                 h1{font-family:Georgia,serif;font-weight:500;font-size:32px;margin:0 0 8px}
                 p{color:#a3988a;line-height:1.5}button{background:#e3a45a;color:#2a1c0c;border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:pointer}</style>
                 </head><body><main>
-                <h1>Continue on GitHub</h1>
-                <p>GitHub will ask you to add Lark to your account, then to authorize it. Choose the repositories you want Lark to access. Lark never sees your GitHub password.</p>
-                <form method="post" action="https://github.com/settings/apps/new">
+                <h1>Connecting to GitHub…</h1>
+                <p>Redirecting you to GitHub to connect your account. Choose the repositories you want Lark to access. Lark never sees your GitHub password.</p>
+                <form id="gh-manifest-form" method="post" action="https://github.com/settings/apps/new">
                 <input type="hidden" name="manifest" value="__MANIFEST__">
                 <button type="submit">Continue to GitHub</button>
                 </form></main>
+                <script src="/api/github/begin.js" defer></script>
                 </body></html>
                 """.replace("__MANIFEST__", esc(manifest.write()));
     }
 
     public synchronized String createdPage(String state, String code) {
         if (!fresh(state)) return page("Sign-in expired", "<p>Close this window and click Sign in with GitHub again.</p>");
+        if (state.equals(lastConvertedState)
+                && settings.githubClientId != null && !settings.githubClientId.isBlank()
+                && settings.githubAppSlug != null && settings.githubAppSlug.matches("[A-Za-z0-9-]{1,80}")) {
+            String install = "https://github.com/apps/" + settings.githubAppSlug + "/installations/new?state=" + enc(state);
+            return page("Choose your repositories", """
+                    <meta http-equiv="refresh" content="0;url=%1$s">
+                    <p>Opening GitHub repository authorization… Choose the repositories you want Lark to access.</p>
+                    <p><a id="gh-continue-link" href="%1$s">Continue to GitHub</a></p>
+                    <script src="/api/github/begin.js" defer></script>
+                    """.formatted(esc(install)));
+        }
         if (code == null || code.isBlank()) {
             return page("GitHub didn't finish", "<p>Close this window and click Sign in with GitHub again.</p>");
         }
         Api created = postAbsolute("https://api.github.com/app-manifests/" + enc(code) + "/conversions", null, "application/vnd.github+json");
         if (created.status < 200 || created.status >= 300 || created.obj == null) {
-            return page("GitHub didn't add Lark", "<p>" + esc(githubMessage(created)) + "</p>");
+            String detail = githubMessage(created);
+            String extra = created.status >= 500
+                    ? " Close this window and click Sign in with GitHub to try again."
+                    : "";
+            return page("GitHub didn't add Lark", "<p>" + esc(detail + extra) + "</p>");
         }
         String clientId = created.obj.str("client_id", "");
         String secret = created.obj.str("client_secret", "");
@@ -184,12 +215,16 @@ public final class GitHub {
         settings.githubClientId = clientId;
         settings.githubClientSecret = secret;
         settings.githubAppSlug = slug;
+        settings.githubAppOrigin = pendingBase == null ? "" : pendingBase;
         settings.save();
+        lastConvertedState = state;
         expectInstall = true;
         String install = "https://github.com/apps/" + slug + "/installations/new?state=" + enc(state);
         return page("Choose your repositories", """
-                <p>On the next GitHub page, choose the repositories you want Lark to access and authorize Lark. Then this window can close.</p>
-                <p><a href="%s">Continue to GitHub</a></p>
+                <meta http-equiv="refresh" content="0;url=%1$s">
+                <p>Opening GitHub repository authorization… Choose the repositories you want Lark to access.</p>
+                <p><a id="gh-continue-link" href="%1$s">Continue to GitHub</a></p>
+                <script src="/api/github/begin.js" defer></script>
                 """.formatted(esc(install)));
     }
 
@@ -223,7 +258,10 @@ public final class GitHub {
             expectInstall = false;
             pendingState = "";
             String login = settings.githubLogin == null ? "" : settings.githubLogin;
-            return page("Signed in", "<p>Lark is connected as @" + esc(login) + ". You can close this window.</p>");
+            return page("Signed in", """
+                    <p>Lark is connected as @%s. Returning to Lark…</p>
+                    <script src="/api/github/done.js" defer></script>
+                    """.formatted(esc(login)));
         } catch (RequestFail e) {
             return page("GitHub didn't authorize Lark", "<p>" + esc(e.getMessage()) + "</p>");
         }
@@ -525,13 +563,19 @@ public final class GitHub {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(45))
                     .header("Accept", accept)
-                    .header("User-Agent", "Lark-IDE");
+                    .header("User-Agent", "Lark-IDE/" + Settings.VERSION);
+            if (url.startsWith("https://api.github.com/")) {
+                builder.header("X-GitHub-Api-Version", "2022-11-28");
+            }
             if (json == null) builder.POST(HttpRequest.BodyPublishers.noBody());
             else {
                 builder.header("Content-Type", "application/json");
                 builder.POST(HttpRequest.BodyPublishers.ofString(json));
             }
             HttpResponse<String> response = http().send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 500 && url.contains("/app-manifests/")) {
+                System.err.println("[Lark GitHub] App manifest conversion failed: HTTP " + response.statusCode());
+            }
             return Api.parse(response.statusCode(), response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -615,8 +659,8 @@ public final class GitHub {
         if (res.status == 401 || res.status == 403) {
             message = explainRejectedToken(token, res);
         } else if (message.toLowerCase(Locale.ROOT).contains("resource not accessible")) {
-            message = "That GitHub token can see your account, but not this repository. "
-                    + "Create a classic token with the repo scope, or give a fine-grained token Contents access to the repos you need.";
+            message = "Lark is signed in to your GitHub account, but doesn't have access to this repository. "
+                    + "Re-authorize Lark on GitHub and grant access to the repositories you need.";
         }
         int status = res.status == 401 ? 401 : (res.status >= 400 && res.status < 500 ? 400 : 502);
         throw new RequestFail(status, message);
@@ -644,20 +688,16 @@ public final class GitHub {
 
     private String explainRejectedToken(String token, Api res) {
         String raw = githubMessage(res).toLowerCase(Locale.ROOT);
-        if (token != null && token.startsWith("github_pat_")) {
-            return "GitHub rejected that fine-grained token. For Lark, create a classic token with the repo scope "
-                    + "(it starts with ghp_), then paste it here.";
-        }
         if (raw.contains("bad credentials") || raw.contains("invalid") || raw.contains("expired")
                 || raw.contains("requires authentication")) {
-            return "GitHub says that token is invalid or expired. Create a new classic token with the repo scope and paste it again.";
+            return "Your GitHub sign-in expired. Click Sign in with GitHub to reconnect.";
         }
         if (raw.contains("resource not accessible")) {
-            return "That token cannot reach the repositories Lark needs. Create a classic token with the repo scope.";
+            return "GitHub hasn't granted repository access for that repo. Re-authorize Lark with All repositories selected, or manage repo access in GitHub.";
         }
         String message = githubMessage(res);
         if (message.isBlank() || message.startsWith("GitHub returned")) {
-            return "GitHub didn't accept that token. Create a classic token with the repo scope and try again.";
+            return "GitHub couldn't complete authorization. Click Sign in with GitHub and try again.";
         }
         return message;
     }

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en" data-theme="slate">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lark Bird Studio</title><link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/ide-polish.css"><link rel="stylesheet" href="css/bird-preview.css"></head>
+<body><main class="bird-studio"><header><h1>Bird Studio</h1><a href="/">Back to Lark</a></header>
+<div class="bird-controls"><label>Species <select id="species"></select></label><label>Animation <select id="animation"><option value="idle">Idle</option><option value="sleeping">Sleeping</option><option value="compiling">Compiling</option><option value="error">Error</option><option value="celebration">Celebration</option></select></label><button id="pause" aria-pressed="false">Pause</button><button id="replay">Replay</button></div>
+<section class="bird-stage" aria-label="Bird animation preview"><div id="actor" data-state="idle"></div><span id="state-label">Idle</span></section>
+<footer><button id="choose" class="primary">Choose bird</button><span id="selection" role="status"></span></footer></main>
+<script src="js/net.js"></script><script src="js/share-birds.js"></script><script src="js/bird-preview.js"></script></body></html>

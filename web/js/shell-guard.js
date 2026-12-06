@@ -15,7 +15,10 @@
   document.addEventListener("keydown", (event) => {
     if (isDevtoolsChord(event)) {
       event.preventDefault();
-      event.stopPropagation();
+      // Allow Lark's F12 Go to Definition handler to receive F12 instead of stopping propagation.
+      if (event.key !== "F12" && event.code !== "F12") {
+        event.stopPropagation();
+      }
     }
   }, true);
 

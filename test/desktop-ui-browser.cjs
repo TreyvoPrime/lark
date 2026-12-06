@@ -168,7 +168,20 @@ const {chromium} = require(process.env.LARK_PLAYWRIGHT_PATH || 'playwright');
     assert((await page.locator('#run').textContent()).includes('Stop'), 'Closing Output leaves the running program active');
     await page.locator('#console-toggle').click();
     await page.locator('#run').click();
-    await page.route('**/api/github/token', route => route.fulfill({json:{ok:true,login:'test-owner'}}));
+    let signedIn = false;
+    await page.route('**/api/github/status', route => route.fulfill({
+      json: signedIn
+        ? {ok:true,tokenSet:true,login:'test-owner',generation:2,hasApp:true,installUrl:''}
+        : {ok:true,tokenSet:false,login:'',generation:1,hasApp:false,installUrl:''}
+    }));
+    await page.route('**/api/github/login', route => {
+      signedIn = true;
+      return route.fulfill({json:{ok:true,url:'about:blank',pending:true}});
+    });
+    await page.route('**/api/github/logout', route => {
+      signedIn = false;
+      return route.fulfill({json:{ok:true,login:''}});
+    });
     await page.route('**/api/github/repos', route => route.fulfill({json:{ok:true,repos:[]}}));
     let sent;
     await page.route('**/api/github/push/start', route => {
@@ -177,7 +190,9 @@ const {chromium} = require(process.env.LARK_PLAYWRIGHT_PATH || 'playwright');
     });
     await page.route('**/api/github/push/status', route => route.fulfill({json:{ok:true,status:'done',result:{url:'https://github.com/test-owner/demo/commit/test',files:1,branch:'trunk'}}}));
     await page.evaluate(() => document.querySelector('#github').click());
-    await page.locator('#gh-token').fill('test-token'); await page.locator('#gh-save').click();
+    assert((await page.locator('#gh-token, #gh-save, #gh-create-token, .gh-alt').count()) === 0, 'Manual GitHub personal token controls must be removed');
+    await page.locator('#gh-oauth').click();
+    await page.locator('#gh-new-repo').waitFor({timeout: 5000});
     await page.locator('#gh-new-repo').click();
     await page.locator('#modal input[name=repo]').fill('demo');
     await page.locator('#modal input[name=description]').fill('Example project');
@@ -186,6 +201,8 @@ const {chromium} = require(process.env.LARK_PLAYWRIGHT_PATH || 'playwright');
     await page.locator('#gh-result a').waitFor();
     assert(sent.create && sent.repo === 'demo' && sent.description === 'Example project' && !sent.private, 'Publish sends the selected repository options');
     assert((await page.locator('#gh-target').textContent()).includes('trunk'), 'Publish remembers the returned default branch');
+    await page.locator('#gh-forget').click();
+    await page.locator('#gh-oauth').waitFor({timeout: 5000});
     assert.deepEqual(errors, []); console.log('Desktop panels, scale controls, and full-width, selected, and visible SVG export checks passed.');
   } finally { if(browser) await browser.close(); if (server.exitCode === null) { const exited = new Promise(resolve => server.once('exit', resolve)); server.kill(); await exited; } await fs.rm(home,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }
 })().catch(e => { console.error(e); process.exitCode=1; });

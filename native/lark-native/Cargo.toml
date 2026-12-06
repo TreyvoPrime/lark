@@ -4,6 +4,14 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[workspace]
+members = ["crates/smartbuild", "crates/chromatic", "crates/account"]
+
+[dependencies]
+lark-smartbuild = { path = "crates/smartbuild" }
+lark-chromatic = { path = "crates/chromatic" }
+lark-account = { path = "crates/account" }
+
 [profile.release]
 lto = true
 strip = true

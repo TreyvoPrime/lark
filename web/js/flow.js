@@ -91,8 +91,9 @@
     const files=api.files();
     notice('Analyzing Java…');
     try {
-      const response=await fetch('/api/flow',{method:'POST',headers:{'Content-Type':'application/json','X-Lark':'1'},body:JSON.stringify({files}),signal:controller.signal});
-      const data=await response.json();
+      const netFetch=window.LarkNet?window.LarkNet.fetch:fetch;
+      const response=await netFetch('/api/flow',{method:'POST',headers:{'Content-Type':'application/json','X-Lark':'1'},body:JSON.stringify({files}),signal:controller.signal});
+      const data=await response.json().catch(()=>({ok:false,error:'Flow analysis response was not valid JSON.'}));
       if(request!==generation || !open) return;
       if(!response.ok || !data.ok) throw new Error(data.error||'Flow analysis failed.');
       if(!data.valid) { stale=true; notice('Diagram is out of date · '+(data.diagnostics?.[0]?.message||'Fix Java syntax, then refresh.')); return; }

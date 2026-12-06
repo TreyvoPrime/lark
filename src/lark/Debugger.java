@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -41,30 +42,58 @@ public final class Debugger {
     public Debugger() {}
 
     public Json.Obj start(Path project, String mainClass, String args, List<String> breakpoints) {
+        return start(project, mainClass, args, breakpoints, Map.of(), "smartbuild");
+    }
+
+    public Json.Obj start(Path project, String mainClass, String args, List<String> breakpoints,
+                          Map<String, String> overlays, String mode) {
         if (project == null || !Files.isDirectory(project)) {
             throw new RequestFail(400, "No project folder.");
         }
-        if (mainClass == null || mainClass.isBlank()) {
-            throw new RequestFail(400, "Pick a main class to debug.");
-        }
+        SmartBuild.BuildOutcome build;
         try {
-            compileProject(project);
+            build = SmartBuild.build(
+                    project, overlays, mode, "debug", mainClass, null,
+                    false, true, false, false, 60);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RequestFail(500, "Compile interrupted.");
         } catch (IOException e) {
             throw new RequestFail(500, e.getMessage() == null ? "Compile failed." : e.getMessage());
         }
+        if (!build.ok) {
+            String detail = !build.compilerOutput.isBlank() ? build.compilerOutput : build.summary;
+            throw new RequestFail(400, detail == null || detail.isBlank() ? "Compile failed." : detail);
+        }
+        String resolvedMain = !build.selectedMain.isBlank() ? build.selectedMain : (mainClass == null ? "" : mainClass.trim());
+        if (resolvedMain.isBlank()) {
+            throw new RequestFail(400, "Pick a main class to debug.");
+        }
 
         String id = UUID.randomUUID().toString();
-        Session session = new Session(id, project, mainClass);
+        Session session = new Session(id, project, resolvedMain, build.sourceMap, build.notices, build.engine);
         sessions.put(id, session);
         prune();
 
+        String sep = isWindows() ? ";" : ":";
+        String cp = build.classesDir;
+        if (build.classpath != null && !build.classpath.isBlank()) {
+            cp = cp + sep + build.classpath;
+        }
+        String sp = (build.vsrcDir != null && !build.vsrcDir.isBlank())
+                ? build.vsrcDir
+                : sourcePath(project);
+        String jdbExe = (build.jdbPath != null && !build.jdbPath.isBlank())
+                ? build.jdbPath
+                : tool("jdb").toString();
+
         List<String> cmd = new ArrayList<>();
-        cmd.add(tool("jdb").toString());
+        cmd.add(jdbExe);
         cmd.add("-classpath");
-        cmd.add(".lark-out");
+        cmd.add(cp);
         cmd.add("-sourcepath");
-        cmd.add(sourcePath(project));
-        cmd.add(mainClass);
+        cmd.add(sp);
+        cmd.add(resolvedMain);
         if (args != null && !args.isBlank()) {
             for (String a : splitArgs(args)) cmd.add(a);
         }
@@ -118,9 +147,13 @@ public final class Debugger {
             awaitReady(session, 4000);
             for (String bp : breakpoints) {
                 if (bp == null || bp.isBlank()) continue;
-                // "File.java:12" or "pkg.Class:12"
-                String stop = toStopAt(bp);
-                if (stop != null) session.send("stop at " + stop);
+                SmartBuild.MappedBreakpoint mapped = SmartBuild.mapBreakpoint(session.sourceMap, bp);
+                if (mapped != null) {
+                    session.send("stop at " + mapped.className() + ":" + mapped.line());
+                } else {
+                    String stop = toStopAt(bp);
+                    if (stop != null) session.send("stop at " + stop);
+                }
             }
             session.send("run");
             process.waitFor(30, TimeUnit.MINUTES);
@@ -157,11 +190,15 @@ public final class Debugger {
         Matcher m = CURRENT.matcher(line);
         if (m.find()) {
             session.currentClass = m.group(1) + "." + m.group(2);
+            int virtLine = session.currentLine;
             try {
-                session.currentLine = Integer.parseInt(m.group(3));
+                virtLine = Integer.parseInt(m.group(3));
             } catch (NumberFormatException ignored) {
                 // keep previous
             }
+            SmartBuild.MappedFrame frame = SmartBuild.mapClassLine(session.sourceMap, m.group(1), virtLine);
+            session.currentFile = frame.originalFile();
+            session.currentLine = frame.originalLine();
             session.phase = "paused";
             session.captureLocals = false;
             session.locals.clear();
@@ -169,11 +206,18 @@ public final class Debugger {
         }
         Matcher s = STOPPED.matcher(line);
         if (s.find()) {
+            int virtLine = session.currentLine;
             try {
-                session.currentLine = Integer.parseInt(s.group(1));
+                virtLine = Integer.parseInt(s.group(1));
             } catch (NumberFormatException ignored) {
                 // ignore
             }
+            String cls = session.currentClass.contains(".")
+                    ? session.currentClass.substring(0, session.currentClass.lastIndexOf('.'))
+                    : session.currentClass;
+            SmartBuild.MappedFrame frame = SmartBuild.mapClassLine(session.sourceMap, cls, virtLine);
+            if (!frame.originalFile().isBlank()) session.currentFile = frame.originalFile();
+            session.currentLine = frame.originalLine();
             session.phase = "paused";
             session.captureLocals = false;
             session.locals.clear();
@@ -208,63 +252,6 @@ public final class Debugger {
             return base + ":" + line;
         }
         return left + ":" + line;
-    }
-
-    private void compileProject(Path project) throws IOException {
-        Path junit = Settings.home().resolve("lib").resolve("junit-platform-console-standalone-1.10.2.jar");
-        boolean haveJunit = Files.isRegularFile(junit) && Files.size(junit) > 1_000_000;
-        List<Path> sources = new ArrayList<>();
-        try (var walk = Files.walk(project)) {
-            walk.filter(p -> p.toString().endsWith(".java") && !p.toString().contains(".lark-out"))
-                    .forEach(sources::add);
-        }
-        if (!haveJunit) {
-            sources.removeIf(p -> {
-                String name = p.getFileName().toString();
-                if (name.endsWith("Test.java") || name.endsWith("Tests.java")) return true;
-                try {
-                    String text = Files.readString(p);
-                    return text.contains("org.junit");
-                } catch (IOException e) {
-                    return false;
-                }
-            });
-        }
-        if (sources.isEmpty()) throw new IOException("No .java files to compile.");
-        Path out = project.resolve(".lark-out");
-        if (Files.exists(out)) Projects.deleteTree(out);
-        Files.createDirectories(out);
-        List<String> cmd = new ArrayList<>();
-        cmd.add(tool("javac").toString());
-        cmd.add("--release");
-        cmd.add("17");
-        cmd.add("-encoding");
-        cmd.add("UTF-8");
-        cmd.add("-g");
-        if (haveJunit) {
-            cmd.add("-cp");
-            cmd.add(junit.toString());
-        }
-        cmd.add("-d");
-        cmd.add(".lark-out");
-        for (Path source : sources) {
-            cmd.add(project.relativize(source).toString().replace('\\', '/'));
-        }
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        pb.directory(project.toFile());
-        pb.redirectErrorStream(true);
-        Process p = pb.start();
-        String log = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        try {
-            if (!p.waitFor(60, TimeUnit.SECONDS)) {
-                p.destroyForcibly();
-                throw new IOException("Compile timed out.");
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Compile interrupted.");
-        }
-        if (p.exitValue() != 0) throw new IOException(log.isBlank() ? "Compile failed." : log);
     }
 
     private static String sourcePath(Path project) {
@@ -311,6 +298,9 @@ public final class Debugger {
         final String id;
         final Path project;
         final String mainClass;
+        final Json.Obj sourceMap;
+        final Json.Arr notices;
+        final String engine;
         final StringBuilder output = new StringBuilder();
         final List<String> locals = new ArrayList<>();
         volatile String phase = "starting";
@@ -318,14 +308,18 @@ public final class Debugger {
         volatile boolean captureLocals;
         volatile int currentLine;
         volatile String currentClass = "";
+        volatile String currentFile = "";
         volatile long finishedAt;
         Process process;
         BufferedWriter writer;
 
-        Session(String id, Path project, String mainClass) {
+        Session(String id, Path project, String mainClass, Json.Obj sourceMap, Json.Arr notices, String engine) {
             this.id = id;
             this.project = project;
             this.mainClass = mainClass;
+            this.sourceMap = sourceMap == null ? new Json.Obj() : sourceMap;
+            this.notices = notices == null ? new Json.Arr() : notices;
+            this.engine = engine == null ? "smartbuild" : engine;
         }
 
         synchronized void append(String text) {
@@ -378,13 +372,17 @@ public final class Debugger {
             return new Json.Obj()
                     .put("ok", true)
                     .put("id", id)
+                    .put("engine", engine)
                     .put("phase", phase)
                     .put("done", done)
                     .put("mainClass", mainClass)
                     .put("currentClass", currentClass == null ? "" : currentClass)
+                    .put("currentFile", currentFile == null ? "" : currentFile)
                     .put("currentLine", currentLine)
                     .put("output", output.toString())
-                    .put("locals", loc);
+                    .put("locals", loc)
+                    .put("sourceMap", sourceMap)
+                    .put("notices", notices);
         }
     }
 }

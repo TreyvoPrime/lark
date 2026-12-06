@@ -1,10 +1,19 @@
 use std::{
+    collections::BTreeMap,
     env, fs,
     io::{self, BufRead, BufReader, Read, Write},
     path::Path,
     process::{Command, Stdio},
 };
+mod account_rpc;
+mod chromatic_rpc;
+mod json_lite;
+mod keybindings;
+mod search;
+mod settings;
+mod smartbuild_rpc;
 mod terminal;
+mod workspace;
 
 // Git emits one line per changed path by default; quoted filenames cannot add lines.
 fn summarize<R: BufRead>(mut input: R) -> io::Result<String> {
@@ -249,8 +258,276 @@ fn project_read(root: &Path, out: &mut dyn Write) -> io::Result<()> {
     }
     out.write_all(&[0])
 }
+fn serve() -> io::Result<()> {
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+    let mut reader = BufReader::new(stdin.lock());
+    let mut out = stdout.lock();
+    let mut line = String::new();
+    let mut chromatic_syntax = lark_chromatic::IncrementalSyntaxService::new();
+    let mut account_mgr = lark_account::AccountManager::open_default();
+
+    loop {
+        line.clear();
+        if reader.read_line(&mut line)? == 0 {
+            break;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let req = match json_lite::parse(trimmed) {
+            Ok(v) => v,
+            Err(e) => {
+                let mut err = BTreeMap::new();
+                err.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                err.insert("error".to_owned(), json_lite::JsonValue::Str(e));
+                writeln!(out, "{}", json_lite::JsonValue::Obj(err).to_json_string())?;
+                out.flush()?;
+                continue;
+            }
+        };
+
+        let req_id = req.get("id").cloned().unwrap_or(json_lite::JsonValue::Null);
+        let op = req
+            .get("op")
+            .and_then(json_lite::JsonValue::as_str)
+            .unwrap_or_default();
+
+        let mut resp = BTreeMap::new();
+        resp.insert("id".to_owned(), req_id);
+
+        match op {
+            "health" => {
+                resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                resp.insert(
+                    "engine".to_owned(),
+                    json_lite::JsonValue::Str("lark-native-rust".to_owned()),
+                );
+                resp.insert(
+                    "schemaVersion".to_owned(),
+                    json_lite::JsonValue::Num(workspace::CURRENT_SCHEMA_VERSION as f64),
+                );
+            }
+            "workspace.get" => {
+                let path = req
+                    .get("path")
+                    .and_then(json_lite::JsonValue::as_str)
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(workspace::default_workspace_path);
+                match workspace::load_workspace(&path) {
+                    Ok(loaded) => {
+                        resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                        resp.insert("state".to_owned(), loaded.state.to_json_value());
+                        resp.insert(
+                            "recoveredCorrupt".to_owned(),
+                            json_lite::JsonValue::Bool(loaded.recovered_corrupt),
+                        );
+                        if let Some(ver) = loaded.migrated_from {
+                            resp.insert(
+                                "migratedFrom".to_owned(),
+                                json_lite::JsonValue::Num(ver as f64),
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                        resp.insert("error".to_owned(), json_lite::JsonValue::Str(e.to_string()));
+                    }
+                }
+            }
+            "workspace.set" => {
+                let path = req
+                    .get("path")
+                    .and_then(json_lite::JsonValue::as_str)
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(workspace::default_workspace_path);
+                let state = req
+                    .get("state")
+                    .map(workspace::WorkspaceState::from_json)
+                    .unwrap_or_default();
+                match workspace::save_workspace(&path, &state) {
+                    Ok(()) => {
+                        resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                        resp.insert("state".to_owned(), state.to_json_value());
+                    }
+                    Err(e) => {
+                        resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                        resp.insert("error".to_owned(), json_lite::JsonValue::Str(e.to_string()));
+                    }
+                }
+            }
+            "keybindings.validate" => {
+                let entries: Vec<keybindings::BindingEntry> = req
+                    .get("entries")
+                    .and_then(json_lite::JsonValue::as_arr)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|item| {
+                                let id = item
+                                    .get("id")
+                                    .and_then(json_lite::JsonValue::as_str)?
+                                    .to_owned();
+                                let context = item
+                                    .get("context")
+                                    .and_then(json_lite::JsonValue::as_str)
+                                    .unwrap_or("global")
+                                    .to_owned();
+                                let shortcut = item
+                                    .get("shortcut")
+                                    .and_then(json_lite::JsonValue::as_str)
+                                    .unwrap_or("")
+                                    .to_owned();
+                                Some(keybindings::BindingEntry {
+                                    id,
+                                    context,
+                                    shortcut,
+                                })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                resp.insert(
+                    "result".to_owned(),
+                    keybindings::validate_binding_table(&entries),
+                );
+            }
+            "project.search" => {
+                let root = req
+                    .get("root")
+                    .and_then(json_lite::JsonValue::as_str)
+                    .unwrap_or("");
+                let query = req
+                    .get("query")
+                    .and_then(json_lite::JsonValue::as_str)
+                    .unwrap_or("");
+                let case_sensitive = req
+                    .get("caseSensitive")
+                    .and_then(json_lite::JsonValue::as_bool)
+                    .unwrap_or(false);
+                if root.is_empty() {
+                    resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                    resp.insert(
+                        "error".to_owned(),
+                        json_lite::JsonValue::Str("missing project root".to_owned()),
+                    );
+                } else {
+                    match search::search_project(Path::new(root), query, case_sensitive) {
+                        Ok(res) => {
+                            resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                            resp.insert("result".to_owned(), res);
+                        }
+                        Err(e) => {
+                            resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                            resp.insert(
+                                "error".to_owned(),
+                                json_lite::JsonValue::Str(e.to_string()),
+                            );
+                        }
+                    }
+                }
+            }
+            "project.files" => {
+                let root = req
+                    .get("root")
+                    .and_then(json_lite::JsonValue::as_str)
+                    .unwrap_or("");
+                if root.is_empty() {
+                    resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                    resp.insert(
+                        "error".to_owned(),
+                        json_lite::JsonValue::Str("missing project root".to_owned()),
+                    );
+                } else {
+                    match search::list_project_files(Path::new(root)) {
+                        Ok(res) => {
+                            resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                            resp.insert("result".to_owned(), res);
+                        }
+                        Err(e) => {
+                            resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                            resp.insert(
+                                "error".to_owned(),
+                                json_lite::JsonValue::Str(e.to_string()),
+                            );
+                        }
+                    }
+                }
+            }
+            "shutdown" => {
+                resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(true));
+                writeln!(out, "{}", json_lite::JsonValue::Obj(resp).to_json_string())?;
+                out.flush()?;
+                break;
+            }
+            other => {
+                if !settings::handle_serve_op(other, &req, &mut resp)
+                    && !smartbuild_rpc::handle_serve_op(other, &req, &mut resp)
+                    && !chromatic_rpc::handle_serve_op(
+                        other,
+                        &req,
+                        &mut resp,
+                        &mut chromatic_syntax,
+                    )
+                    && !account_rpc::handle_serve_op(other, &req, &mut resp, &mut account_mgr)
+                {
+                    resp.insert("ok".to_owned(), json_lite::JsonValue::Bool(false));
+                    resp.insert(
+                        "error".to_owned(),
+                        json_lite::JsonValue::Str(format!("unknown op '{other}'")),
+                    );
+                }
+            }
+        }
+
+        writeln!(out, "{}", json_lite::JsonValue::Obj(resp).to_json_string())?;
+        out.flush()?;
+    }
+    Ok(())
+}
+
 fn main() {
     let result = match env::args().nth(1).as_deref() {
+        Some("serve") => serve(),
+        Some("smartbuild") => match env::args().nth(2) {
+            Some(action) => smartbuild_rpc::run_cli(&action),
+            None => Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "missing smartbuild action",
+            )),
+        },
+        Some("workspace-read") => {
+            let path = env::args_os()
+                .nth(2)
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(workspace::default_workspace_path);
+            workspace::load_workspace(&path).map(|loaded| {
+                println!("{}", loaded.state.to_json_value().to_json_string());
+            })
+        }
+        Some("settings-read") => {
+            let path = env::args_os()
+                .nth(2)
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(settings::default_settings_path);
+            settings::load_settings(&path).map(|loaded| {
+                println!("{}", loaded.state.to_public_json().to_json_string());
+            })
+        }
+        Some("settings-registry") => {
+            println!("{}", settings::registry_json().to_json_string());
+            Ok(())
+        }
+        Some("project-files") => match env::args_os().nth(2) {
+            Some(path) => search::list_project_files(Path::new(&path)).map(|val| {
+                println!("{}", val.to_json_string());
+            }),
+            None => Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "missing project path",
+            )),
+        },
         Some("git-status") => git_status(),
         Some("shell") => shell(),
         Some("terminal-session") => terminal::run(),

@@ -1,0 +1,610 @@
+/* Lark 4.9 Chromatic — Visual Hierarchy, Border Reduction, Syntax Highlighting, Editor Aids & Theme Browser */
+
+/* ===== 1. Density Modes (Compact / Comfortable / Spacious) ===== */
+:root {
+  --density-row-h: 26px;
+  --density-tab-h: 32px;
+  --density-toolbar-pad: 6px 12px;
+  --density-panel-pad: 8px 10px;
+  --editor-line-height: 1.6;
+}
+html[data-density="compact"] {
+  --density-row-h: 22px;
+  --density-tab-h: 28px;
+  --density-toolbar-pad: 4px 10px;
+  --density-panel-pad: 6px 8px;
+}
+html[data-density="spacious"] {
+  --density-row-h: 31px;
+  --density-tab-h: 36px;
+  --density-toolbar-pad: 8px 14px;
+  --density-panel-pad: 10px 12px;
+}
+
+/* ===== 2. Calm Border Reduction & Desktop Surface Depth ===== */
+#top {
+  padding: var(--density-toolbar-pad) !important;
+  box-shadow: 0 1px 0 var(--border-subtle, var(--line));
+}
+
+/* Borderless quiet top chrome controls; hover reveals subtle surface fill instead of wireframe boxes */
+#top-left button,
+#top-right button,
+#top-right summary {
+  background: transparent;
+  border-color: transparent !important;
+  color: var(--ink-2, var(--muted));
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+#top-left button:hover,
+#top-right button:hover,
+#top-right summary:hover,
+#top-left button[aria-expanded="true"],
+#top-right button[aria-expanded="true"] {
+  background: var(--surface-control-hover, var(--hover)) !important;
+  color: var(--ink, var(--text));
+  border-color: transparent !important;
+}
+#top .brand { color: var(--ink, var(--text)) !important; }
+
+/* Focus rings consistent and crisp */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 1px;
+}
+
+/* Explorer rows: remove harsh tile boxes by default; rely on hierarchy + hover + selection tint */
+#tree .tree-row,
+.outline-row,
+.bookmark-row {
+  min-height: var(--density-row-h);
+  border-color: transparent !important;
+  border-radius: 5px;
+  margin: 1px 4px;
+}
+#tree .tree-row:hover,
+.outline-row:hover {
+  background: var(--surface-row-hover, var(--hover)) !important;
+}
+#tree .tree-row.active,
+#tree .tree-row.selected {
+  background: var(--surface-active-row, var(--select)) !important;
+  color: var(--ink, var(--text)) !important;
+  font-weight: 500;
+}
+
+/* Git file indicator colors in explorer */
+#tree .tree-row[data-git="M"] .name { color: var(--git-modified, var(--accent)); }
+#tree .tree-row[data-git="A"] .name,
+#tree .tree-row[data-git="?"] .name { color: var(--git-added, var(--green)); }
+#tree .tree-row[data-git="D"] .name { color: var(--git-deleted, var(--red)); }
+
+/* Tabs: clean active indicator without jagged inner borders */
+#tabs .tab,
+.tabs-secondary .tab {
+  min-height: var(--density-tab-h);
+  border-top: 2px solid transparent;
+  border-left: none;
+  border-right: none;
+  border-radius: 0;
+  color: var(--fg-muted, var(--muted));
+  background: var(--surface-tab-inactive, transparent);
+}
+#tabs .tab:hover,
+.tabs-secondary .tab:hover {
+  color: var(--ink, var(--text));
+  background: var(--surface-row-hover, var(--hover));
+}
+#tabs .tab.on,
+.tabs-secondary .tab.on {
+  color: var(--ink, var(--text)) !important;
+  background: var(--surface-tab-active, var(--surface-editor)) !important;
+  border-top: 2px solid var(--accent) !important;
+}
+#tabs .tab + .tab {
+  box-shadow: inset 1px 0 0 var(--border-subtle, var(--line));
+}
+
+/* Status bar: interactive pills with clean spacing and zero noisy boxes */
+#status {
+  border-top: 1px solid var(--border-subtle, var(--line));
+}
+#status .status-pill-btn {
+  border-color: transparent !important;
+  border-radius: 4px;
+  padding: 2px 7px;
+  color: var(--ink-2, var(--muted));
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+#status .status-pill-btn:hover {
+  background: var(--surface-control-hover, var(--hover));
+  color: var(--ink, var(--text));
+}
+
+/* Console / Terminal / Modal surfaces */
+.pane-head {
+  min-height: 34px;
+  height: auto !important;
+  padding: 5px 10px !important;
+  background: var(--surface-panel);
+  border-bottom: 1px solid var(--border-subtle, var(--line));
+}
+#console .splitter[data-split="console"] {
+  top: 0 !important;
+  height: 5px !important;
+}
+#console .pane-head {
+  min-height: 38px;
+  padding: 8px 10px 6px 10px !important;
+}
+.modal-card, .settings-card, .theme-overlay-card {
+  background: var(--surface-modal, var(--bg-elev)) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--shadow) !important;
+  border-radius: 12px !important;
+}
+.menu-panel {
+  background: var(--surface-dropdown, var(--bg-elev)) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--shadow) !important;
+  border-radius: 9px !important;
+}
+
+/* ===== 3. Expanded Java Syntax Highlighting (Lua Stage 1 + Rust Stage 2 + Semantic Stage 3) ===== */
+.CodeMirror {
+  background: var(--ed-bg, var(--surface-editor)) !important;
+  color: var(--ed-fg, var(--text)) !important;
+  line-height: var(--editor-line-height, 1.6) !important;
+}
+.CodeMirror-linenumber { color: var(--ed-gutter-fg, var(--muted)) !important; }
+.CodeMirror-activeline .CodeMirror-linenumber { color: var(--ed-gutter-active, var(--ink)) !important; font-weight: 600; }
+.CodeMirror-activeline-background { background: var(--ed-line, color-mix(in srgb, var(--ed-fg) 4%, transparent)) !important; }
+.CodeMirror-selected { background: var(--ed-sel, var(--select)) !important; }
+.CodeMirror-cursor { border-left: 2px solid var(--ed-caret, var(--accent)) !important; }
+.CodeMirror-matchingbracket {
+  background: var(--match-bg, rgba(128, 190, 220, 0.22)) !important;
+  color: var(--match-fg, inherit) !important;
+  outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 2px;
+}
+
+/* Stage 1 (Lua/CodeMirror base classes) */
+.cm-s-lark .cm-keyword { color: var(--syn-keyword); font-weight: 600; }
+.cm-s-lark .cm-control { color: var(--syn-control); font-weight: 600; }
+.cm-s-lark .cm-modifier { color: var(--syn-modifier); font-weight: 500; }
+.cm-s-lark .cm-primitive { color: var(--syn-primitive); font-weight: 550; }
+.cm-s-lark .cm-type,
+.cm-s-lark .cm-variable-3,
+.cm-s-lark .cm-builtin { color: var(--syn-class, var(--syn-type)); }
+.cm-s-lark .cm-meta { color: var(--syn-annotation); }
+.cm-s-lark .cm-def { color: var(--syn-method, var(--syn-def)); }
+.cm-s-lark .cm-constructor { color: var(--syn-constructor); }
+.cm-s-lark .cm-constant { color: var(--syn-constant); }
+.cm-s-lark .cm-string { color: var(--syn-string); }
+.cm-s-lark .cm-string-2 { color: var(--syn-escape); font-weight: 600; }
+.cm-s-lark .cm-number { color: var(--syn-number); }
+.cm-s-lark .cm-atom { color: var(--syn-boolean); font-weight: 550; }
+.cm-s-lark .cm-null { color: var(--syn-null); font-weight: 600; }
+.cm-s-lark .cm-comment { color: var(--syn-comment); }
+.cm-s-lark .cm-doc { color: var(--syn-doc); }
+.cm-s-lark .cm-doc-tag { color: var(--syn-doc-tag); font-weight: 600; }
+.cm-s-lark .cm-operator { color: var(--syn-operator); }
+.cm-s-lark .cm-punctuation { color: var(--syn-punct); }
+.cm-s-lark .cm-variable,
+.cm-s-lark .cm-variable-2 { color: var(--syn-local, var(--ed-fg)); }
+.cm-s-lark .cm-property { color: var(--syn-field); }
+.cm-s-lark .cm-qualifier { color: var(--syn-namespace); }
+
+/* Italic preferences controlled via html classes */
+html.chr-italic-comments .cm-s-lark .cm-comment,
+html.chr-italic-comments .cm-s-lark .cm-doc,
+html.chr-italic-comments .cm-chr-comment,
+html.chr-italic-comments .cm-chr-doc-comment {
+  font-style: italic;
+}
+html:not(.chr-italic-comments) .cm-s-lark .cm-comment,
+html:not(.chr-italic-comments) .cm-s-lark .cm-doc,
+html:not(.chr-italic-comments) .cm-chr-comment,
+html:not(.chr-italic-comments) .cm-chr-doc-comment {
+  font-style: normal !important;
+}
+html.chr-italic-params .cm-chr-parameter {
+  font-style: italic;
+}
+
+/* Stage 2 & 3 Overlay Tokens (Rust Structural + JavaEngine Semantic) */
+.cm-chr-keyword { color: var(--syn-keyword) !important; font-weight: 600; }
+.cm-chr-control { color: var(--syn-control) !important; font-weight: 600; }
+.cm-chr-modifier { color: var(--syn-modifier) !important; }
+.cm-chr-primitive { color: var(--syn-primitive) !important; font-weight: 550; }
+.cm-chr-class-type { color: var(--syn-class) !important; }
+.cm-chr-interface-type { color: var(--syn-interface) !important; }
+.cm-chr-enum-type { color: var(--syn-enum) !important; }
+.cm-chr-record-type { color: var(--syn-record) !important; }
+.cm-chr-type-param { color: var(--syn-type-param) !important; font-weight: 500; }
+.cm-chr-annotation { color: var(--syn-annotation) !important; }
+.cm-chr-constructor { color: var(--syn-constructor) !important; }
+.cm-chr-method { color: var(--syn-method) !important; }
+.cm-chr-static-method { color: var(--syn-static-method) !important; font-style: italic; }
+.cm-chr-field { color: var(--syn-field) !important; }
+.cm-chr-static-field { color: var(--syn-static-field) !important; font-style: italic; }
+.cm-chr-parameter { color: var(--syn-param) !important; }
+.cm-chr-local-var { color: var(--syn-local) !important; }
+.cm-chr-constant { color: var(--syn-constant) !important; font-weight: 600; }
+.cm-chr-enum-constant { color: var(--syn-enum-constant) !important; font-weight: 600; }
+.cm-chr-string { color: var(--syn-string) !important; }
+.cm-chr-escape { color: var(--syn-escape) !important; font-weight: 600; }
+.cm-chr-number { color: var(--syn-number) !important; }
+.cm-chr-boolean { color: var(--syn-boolean) !important; font-weight: 600; }
+.cm-chr-null { color: var(--syn-null) !important; font-weight: 600; }
+.cm-chr-comment { color: var(--syn-comment) !important; }
+.cm-chr-doc-comment { color: var(--syn-doc) !important; }
+.cm-chr-doc-tag { color: var(--syn-doc-tag) !important; font-weight: 600; }
+.cm-chr-operator { color: var(--syn-operator) !important; }
+.cm-chr-punctuation { color: var(--syn-punct) !important; }
+.cm-chr-namespace { color: var(--syn-namespace) !important; }
+.cm-chr-deprecated { text-decoration: line-through; opacity: 0.78; }
+.cm-chr-declaration { font-weight: 600; }
+
+/* Rainbow Brackets (syntax-aware via Rust crate) */
+.cm-chr-b0 { color: var(--bracket-1) !important; font-weight: 600; }
+.cm-chr-b1 { color: var(--bracket-2) !important; font-weight: 600; }
+.cm-chr-b2 { color: var(--bracket-3) !important; font-weight: 600; }
+.cm-chr-b3 { color: var(--bracket-4) !important; font-weight: 600; }
+.cm-chr-b4 { color: var(--bracket-5) !important; font-weight: 600; }
+.cm-chr-b5 { color: var(--bracket-6) !important; font-weight: 600; }
+.cm-chr-bracket-bad {
+  color: var(--diag-error, var(--red)) !important;
+  background: var(--diag-error-bg, rgba(240, 80, 90, 0.16));
+  border-radius: 2px;
+  font-weight: 700;
+}
+
+/* Indentation guides + active scope guide */
+.cm-chr-guide {
+  display: inline-block;
+  box-shadow: inset 1px 0 0 var(--guide-indent, rgba(130, 140, 160, 0.2));
+}
+.cm-chr-guide-active {
+  box-shadow: inset 1.5px 0 0 var(--guide-active, var(--accent));
+}
+.cm-chr-ws {
+  color: var(--ws-dot, rgba(130, 140, 160, 0.45));
+  opacity: 0.72;
+}
+
+/* Sticky Scroll Header above Editor */
+.editor-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#editor-pane, #editor-b-pane {
+  position: relative;
+}
+.chr-sticky-scroll {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  background: var(--sticky-bg, var(--surface-editor));
+  border-bottom: 1px solid var(--border-subtle, var(--line));
+  font-family: var(--mono);
+  font-size: calc(var(--editor-font-size, 14px) * 0.85);
+  line-height: 1.35;
+  padding: 2px 12px 2px 14px;
+}
+.chr-sticky-scroll[hidden] { display: none !important; }
+.chr-sticky-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--ink-2, var(--muted));
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chr-sticky-row:hover {
+  background: var(--surface-row-hover, var(--hover));
+  color: var(--ink, var(--text));
+}
+.chr-sticky-kind {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--surface-control);
+  color: var(--syn-class, var(--accent));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ===== 4. Theme Browser Overhaul (Real UI+Syntax Mini Previews, Filters, Sync, Custom Import) ===== */
+.theme-overlay-card {
+  width: min(1040px, calc(100vw - 32px)) !important;
+  max-height: min(86vh, 840px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  padding: 18px 20px !important;
+}
+.theme-browser-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.theme-browser-search {
+  flex: 1 1 220px;
+  max-width: 300px;
+  height: 32px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface-control);
+  color: var(--ink);
+  padding: 0 10px;
+}
+.theme-customize-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle, var(--line));
+}
+.theme-cust-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.theme-cust-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted, var(--muted));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.theme-cust-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.theme-cust-row select,
+.theme-cust-row input[type="color"] {
+  height: 29px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-control);
+  color: var(--ink);
+}
+.theme-cust-row input[type="color"] {
+  width: 32px;
+  padding: 2px;
+  cursor: pointer;
+}
+.accent-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.accent-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+}
+.accent-dot.on {
+  border-color: var(--ink, #fff);
+  box-shadow: 0 0 0 2px var(--surface-panel);
+}
+.theme-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
+  gap: 12px !important;
+  overflow-y: auto;
+  padding: 2px 4px 6px 2px;
+}
+.theme-tile {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border-subtle, var(--line)) !important;
+  background: var(--surface-card, var(--surface-control)) !important;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.theme-tile:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent) !important;
+}
+.theme-tile.active {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+/* Real miniature IDE preview inside every theme card */
+.theme-mini-ide {
+  height: 108px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, 0.22);
+  display: grid;
+  grid-template-rows: 16px 1fr;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.38;
+}
+.theme-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+}
+.theme-mini-dots {
+  display: flex;
+  gap: 4px;
+}
+.theme-mini-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.theme-mini-pill {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 700;
+}
+.theme-mini-body {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  min-height: 0;
+}
+.theme-mini-side {
+  padding: 5px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.theme-mini-row {
+  height: 6px;
+  border-radius: 3px;
+}
+.theme-mini-ed {
+  padding: 5px 8px;
+  overflow: hidden;
+  white-space: pre;
+}
+.theme-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.theme-tile-name {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: var(--ink) !important;
+}
+.theme-tile-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--fg-muted, var(--muted));
+  text-transform: uppercase;
+}
+.theme-tile-tagline {
+  font-size: 11.5px;
+  color: var(--fg-muted, var(--muted));
+  line-height: 1.35;
+}
+.theme-overlay-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, var(--line));
+}
+.theme-foot-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ===== 5. Simplified vs Raw Compiler Diagnostics Output ===== */
+.console-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border-subtle, var(--line));
+  background: var(--surface-panel);
+}
+.console-mode-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface-control);
+}
+.console-mode-btn {
+  border: none !important;
+  background: transparent;
+  color: var(--ink-2, var(--muted));
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.console-mode-btn.on {
+  background: var(--surface-active-row, var(--accent));
+  color: var(--ink);
+  font-weight: 600;
+}
+#console-simple-view {
+  padding: 10px 12px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#console-simple-view[hidden] { display: none !important; }
+.diag-simple-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-card, var(--surface-control));
+  border-left: 3px solid var(--diag-error, var(--red));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.diag-simple-card.is-warning { border-left-color: var(--diag-warn, var(--warn)); }
+.diag-simple-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.diag-simple-loc {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--accent);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+}
+.diag-simple-plain {
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.diag-simple-hint {
+  font-size: 12px;
+  color: var(--ink-2, var(--muted));
+}

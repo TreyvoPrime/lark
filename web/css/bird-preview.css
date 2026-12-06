@@ -1,0 +1,23 @@
+body { margin: 0; background: var(--bg); color: var(--text); }
+.bird-studio { max-width: 1000px; margin: auto; padding: 24px; }
+.bird-studio header, .bird-studio footer, .bird-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.bird-studio header { justify-content: space-between; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.bird-studio h1 { font-size: 24px; letter-spacing: 0; }
+.bird-studio a { color: var(--accent); }
+.bird-controls label { display: flex; align-items: center; gap: 8px; }
+.bird-stage { position: relative; height: 360px; display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+#actor { width: 160px; height: 160px; transform-origin: 50% 90%; animation: bird-idle var(--tempo, 4s) ease-in-out infinite; }
+#actor svg { display: block; width: 100%; height: 100%; }
+#actor[data-state="sleeping"] { animation-name: bird-sleep; }
+#actor[data-state="compiling"] { animation-name: bird-work; }
+#actor[data-state="error"] { animation-name: bird-tilt; }
+#actor[data-state="celebration"] { animation-name: bird-hop; animation-duration: 1.2s; }
+#actor.paused { animation-play-state: paused; }
+#state-label { position: absolute; bottom: 20px; color: var(--muted); }
+@keyframes bird-idle { 0%,75%,100% { transform: rotate(0); } 85% { transform: rotate(var(--tilt, 3deg)); } }
+@keyframes bird-sleep { 0%,100% { transform: translateY(5px) rotate(-7deg) scale(.98); } 50% { transform: translateY(4px) rotate(-7deg) scale(1); } }
+@keyframes bird-work { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes bird-tilt { 0%,100% { transform: rotate(0); } 30%,70% { transform: rotate(var(--tilt, 7deg)); } }
+@keyframes bird-hop { 0%,70%,100% { transform: translateY(0); } 35% { transform: translateY(-18px) rotate(var(--tilt, 3deg)); } }
+@media(prefers-reduced-motion:reduce) { #actor { animation: none; } }
+@media(max-width:600px) { .bird-studio { padding: 16px; } .bird-controls label { width: 100%; } .bird-controls select { flex: 1; min-width: 0; } }

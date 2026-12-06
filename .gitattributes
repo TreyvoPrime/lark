@@ -1,0 +1,9 @@
+# Exclude vendored third-party libraries and generated assets from GitHub Linguist language statistics
+# so the repository language bar accurately reflects first-party Rust, Java, JavaScript, CSS, and HTML.
+web/vendor/** linguist-vendored
+web-mobile/vendor/** linguist-vendored
+*.wasm binary
+*.exe binary
+*.jar binary
+*.woff2 binary
+docs/** linguist-documentation

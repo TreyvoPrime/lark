@@ -46,8 +46,9 @@
   }
 
   async function api(action, values = {}) {
-    const response = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lark': '1' }, body: JSON.stringify({ ...values, action }) });
-    const data = await response.json();
+    const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+    const response = await netFetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lark': '1' }, body: JSON.stringify({ ...values, action }) });
+    const data = await response.json().catch(() => ({ ok: false, error: 'Share returned invalid response.' }));
     if (!response.ok || !data.ok) throw new Error(data.error || 'Share request failed.');
     return data;
   }
@@ -164,7 +165,8 @@
   }
   async function hostPage() {
     startPage('host'); const current = generation;
-    const projects = await fetch('/api/projects').then(r => { if (!r.ok) throw new Error('Cannot list projects.'); return r.json(); });
+    const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+    const projects = await netFetch('/api/projects').then(r => { if (!r.ok) throw new Error('Cannot list projects.'); return r.json(); });
     if (current !== generation) return;
     const form = element('form', null, content);
     const project = field(form, 'Project to share', 'select');
@@ -175,6 +177,7 @@
     const name = field(form, 'Session name', 'text', match?.name || projects.projects?.[0]?.name || 'Java source review'); name.required = true;
     project.onchange = () => { name.value = project.selectedOptions[0]?.textContent || ''; };
     const displayName = field(form, 'Your display name'); displayName.required = true;
+    try { const savedName = localStorage.getItem('lark-share-display-name'); if (savedName) displayName.value = savedName; } catch (_) {}
     const connection = field(form, 'Connection', 'select');
     [['bluetooth','Bluetooth'],['existing','Existing network connection']].forEach(([v,l]) => { const o = element('option', l, connection); o.value = v; });
     const group = field(form, 'Bluetooth session size', 'select');
@@ -236,6 +239,7 @@
     });
     const invitation = field(form, 'Share code (like 7K9M2P) or private invitation from the host', 'textarea'); invitation.maxLength = 8192; invitation.required = true;
     const displayName = field(form, 'Your display name'); displayName.required = true;
+    try { const savedName = localStorage.getItem('lark-share-display-name'); if (savedName) displayName.value = savedName; } catch (_) {}
     const identity = element('p', 'Paste the invitation to inspect the host identity before connecting.', form);
     identity.className = 'share-fingerprint';
     const isCode = () => { const t = invitation.value.replace(/[^A-Za-z0-9]/g, ''); return t.length > 0 && t.length <= 16; };
@@ -289,6 +293,8 @@
   }
   function chooseBird() {
     startPage('birds'); element('h3', 'Choose Your Bird', content);
+    const studio = element('a', 'Preview bird animations', content);
+    studio.href = 'bird-preview.html'; studio.target = '_blank'; studio.rel = 'noopener';
     const preview=element('div', null, content); preview.className='share-bird-preview';
     const grid=element('div', null, content); grid.className='share-bird-grid';
     function draw() {
@@ -460,10 +466,11 @@
     navigation.replaceChildren();
     if (!latest.hosting && !latest.joined) {
       action(navigation, 'Host Session', hostPage); action(navigation, 'Join Session', joinPage);
-      action(navigation, 'Nearby Sessions', nearby); action(navigation, 'Connection', connectionPage); action(navigation, 'Diagnostics', diagnostics); action(navigation, 'Change Avatar', chooseBird);
+      action(navigation, 'Nearby Sessions', nearby); action(navigation, 'Friends', friendsPage); action(navigation, 'Connection', connectionPage); action(navigation, 'Diagnostics', diagnostics); action(navigation, 'Change Avatar', chooseBird);
       return;
     }
     if (latest.hosting) action(navigation, 'Invitation', async () => { const data = await api('invitation'); startPage('invitation'); showInvitation(data); });
+    if (latest.hosting) action(navigation, 'Friends', friendsPage);
     action(navigation, 'Change Avatar', chooseBird);
     action(navigation, 'Recovery', recovery);
     action(navigation, 'Participants', participants); action(navigation, 'Security', security); action(navigation, 'Diagnostics', diagnostics);
@@ -565,6 +572,121 @@
   document.addEventListener('lark-share-state', event => { button.dataset.connection = event.detail; button.title = 'Lark Share: ' + event.detail; });
   document.addEventListener('lark-share-error', event => { error.textContent = event.detail; });
   document.addEventListener('lark-share-retry', event => { editorPaused = !!event.detail; retry.hidden = !editorPaused && !statusPaused; if (editorPaused) { statusPaused = true; if (timer) clearInterval(timer); timer = null; } });
+  async function friendsPage() {
+    startPage('friends'); const current = generation;
+    const acc = window.LarkAccount;
+    const statusObj = acc ? await acc.refreshStatus() : null;
+    if (current !== generation) return;
+    if (!statusObj || !statusObj.signedIn || !statusObj.profile) {
+      element('p', 'Sign in to an optional Lark Account to add friends, share availability, and send direct Share invitations without room codes.', content);
+      const row = element('div', null, content); row.className = 'share-actions';
+      if (acc) {
+        action(row, 'Sign in', () => acc.openAuthDialog('login'));
+        action(row, 'Create account', () => acc.openAuthDialog('register'));
+      }
+      return;
+    }
+    const wrap = element('div', null, content); wrap.className = 'share-friends-wrap';
+    const meRow = element('div', null, wrap); meRow.className = 'share-friend-row';
+    const meInfo = element('span', `Your username: @${statusObj.profile.username}`, meRow);
+    meInfo.style.fontSize = '12.5px';
+    action(meRow, 'Copy username', async () => {
+      try { await navigator.clipboard.writeText(statusObj.profile.username); } catch (_) {}
+    });
+
+    const addForm = element('form', null, wrap); addForm.className = 'share-actions';
+    const addInput = element('input', null, addForm);
+    addInput.type = 'text'; addInput.placeholder = 'Add friend by @username'; addInput.maxLength = 32;
+    const addBtn = element('button', 'Send request', addForm); addBtn.type = 'submit';
+    addForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const uname = addInput.value.replace(/^@/, '').trim();
+      if (!uname) return;
+      addBtn.disabled = true; error.textContent = '';
+      try { await acc.api('friends.request', { username: uname }); addInput.value = ''; await friendsPage(); }
+      catch (err) { report(err); }
+      finally { addBtn.disabled = false; }
+    };
+
+    let data;
+    try { data = await acc.api('friends.list'); } catch (err) { report(err); return; }
+    if (current !== generation) return;
+    if (data.offline) element('p', 'Offline — showing cached friends. Presence is unavailable.', wrap);
+
+    const incoming = data.requests?.incoming || [];
+    if (incoming.length) {
+      element('h3', 'Incoming Requests', wrap);
+      incoming.forEach(r => {
+        const row = element('div', null, wrap); row.className = 'share-friend-row';
+        const meta = element('div', null, row); meta.className = 'share-friend-meta';
+        meta.append(window.LarkBirds.make(r.birdAvatar || 'classic', 26));
+        const names = element('div', null, meta); names.className = 'share-friend-names';
+        element('strong', r.displayName || r.username, names);
+        element('span', '@' + r.username, names);
+        const btns = element('div', null, row); btns.className = 'share-actions';
+        action(btns, 'Accept', async () => { await acc.api('friends.accept', { requestId: r.requestId }); await friendsPage(); });
+        action(btns, 'Decline', async () => { await acc.api('friends.decline', { requestId: r.requestId }); await friendsPage(); });
+      });
+    }
+
+    const outgoing = data.requests?.outgoing || [];
+    if (outgoing.length) {
+      element('h3', 'Outgoing Requests', wrap);
+      outgoing.forEach(r => {
+        const row = element('div', null, wrap); row.className = 'share-friend-row';
+        element('span', `${r.displayName || r.username} (@${r.username})`, row);
+        action(row, 'Cancel', async () => { await acc.api('friends.cancel', { requestId: r.requestId }); await friendsPage(); });
+      });
+    }
+
+    element('h3', 'Friends', wrap);
+    const friends = data.friends || [];
+    if (!friends.length) {
+      element('p', 'No friends added yet.', wrap);
+      return;
+    }
+    friends.forEach(f => {
+      const row = element('div', null, wrap); row.className = 'share-friend-row';
+      const meta = element('div', null, row); meta.className = 'share-friend-meta';
+      meta.append(window.LarkBirds.make(f.birdAvatar || 'classic', 28));
+      const names = element('div', null, meta); names.className = 'share-friend-names';
+      element('strong', f.displayName || f.username, names);
+      const sub = element('span', null, names);
+      const dot = element('span', null, sub); dot.className = 'share-presence-dot ' + (f.presence || 'offline');
+      sub.append(document.createTextNode(`@${f.username} · ${f.presence || 'offline'}`));
+      const btns = element('div', null, row); btns.className = 'share-actions';
+      if (latest.hosting) {
+        action(btns, 'Invite', async () => { await acc.api('friends.shareInvite', { recipientAccountId: f.accountId }); });
+      } else if (!latest.joined && f.presence === 'online') {
+        action(btns, 'Request Join', async () => { await acc.api('friends.shareRequestJoin', { hostAccountId: f.accountId }); });
+      }
+      action(btns, '⋯', async () => {
+        const choice = await chooseAction(f.displayName || f.username, `Manage @${f.username}`, [
+          { label: 'Remove friend', value: 'remove' },
+          { label: 'Block account', value: 'block' },
+          { label: 'Report abuse', value: 'report' },
+          { label: 'Cancel', value: 'cancel' },
+        ]);
+        if (choice === 'remove') { await acc.api('friends.remove', { accountId: f.accountId }); await friendsPage(); }
+        else if (choice === 'block') { await acc.api('friends.block', { accountId: f.accountId }); await friendsPage(); }
+        else if (choice === 'report') { await acc.api('friends.report', { accountId: f.accountId, reason: 'Inappropriate behavior' }); }
+      });
+    });
+  }
+
+  window.LarkShareJoinWithInvitation = async (invitation) => {
+    try {
+      const cleaned = normalizeInvitation(invitation);
+      const displayName = localStorage.getItem('lark-share-display-name') || 'Collaborator';
+      latest = await api('join', { invitation: cleaned, displayName });
+      if (!dialog.open) dialog.showModal();
+      participants();
+    } catch (err) {
+      if (!dialog.open) dialog.showModal();
+      report(err);
+    }
+  };
+
   button.onclick = async () => {
     if (!dialog.open) { dialog.showModal(); api('relay-wake').catch(() => {}); }
     try { await refresh(); home(); } catch (err) { report(err); }

@@ -595,6 +595,16 @@ final class Share implements AutoCloseable {
     }
     /** True while this Lark is a guest in someone else's Share session. */
     synchronized boolean joined() { return target != null && hosting == null; }
+    synchronized Json.Obj inviteForFriend() throws Exception {
+        if (hosting == null || hostInvitation == null) throw new RequestFail(409, "Start a Lark Share host session first before inviting a friend.");
+        Json.Obj local = hosting.localStatus();
+        String inv = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(hostInvitation.write().getBytes(StandardCharsets.UTF_8));
+        return new Json.Obj()
+                .put("sessionId", hosting.id())
+                .put("sessionName", local.str("name", "Lark Share"))
+                .put("invitation", inv);
+    }
     synchronized void guardRun(String id) {
         if (hosting != null && id.equals(projectId)) hosting.saveForRun();
         if (hosting != null && id.equals(projectId) && hosting.needsReview())

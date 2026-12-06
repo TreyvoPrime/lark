@@ -28,9 +28,12 @@ public final class Projects {
     public record TextFile(String path, String content) {}
     public record PublishFile(String path, byte[] content) {}
 
-    private record Meta(String name, String mainClass, Json.Arr runConfigs) {
+    private record Meta(String name, String mainClass, Json.Arr runConfigs, String buildMode, String jdkPath) {
         Meta(String name, String mainClass) {
-            this(name, mainClass, new Json.Arr());
+            this(name, mainClass, new Json.Arr(), "smartbuild", "");
+        }
+        Meta(String name, String mainClass, Json.Arr runConfigs) {
+            this(name, mainClass, runConfigs, "smartbuild", "");
         }
     }
 
@@ -389,6 +392,8 @@ public final class Projects {
                     .put("name", meta.name)
                     .put("mainClass", meta.mainClass)
                     .put("runConfigs", meta.runConfigs == null ? new Json.Arr() : meta.runConfigs)
+                    .put("buildMode", meta.buildMode == null || meta.buildMode.isBlank() ? "smartbuild" : meta.buildMode)
+                    .put("jdkPath", meta.jdkPath == null ? "" : meta.jdkPath)
                     .put("path", dir.toAbsolutePath().toString())
                     .put("dirs", dirs)
                     .put("files", files);
@@ -500,20 +505,34 @@ public final class Projects {
 
     public void updateMeta(String id, String name, String mainClass, Json.Arr runConfigs,
                            boolean hasName, boolean hasMain, boolean hasConfigs) {
+        updateMeta(id, name, mainClass, runConfigs, null, null, hasName, hasMain, hasConfigs, false, false);
+    }
+
+    public void updateMeta(String id, String name, String mainClass, Json.Arr runConfigs,
+                           String buildMode, String jdkPath,
+                           boolean hasName, boolean hasMain, boolean hasConfigs,
+                           boolean hasBuildMode, boolean hasJdkPath) {
         if (singleFile(id) != null) return;
         Path dir = projectDir(id);
         synchronized (lock(id)) {
             Meta meta = readMeta(dir);
-            if (hasName) meta = new Meta(cleanName(name), meta.mainClass, meta.runConfigs);
+            if (hasName) meta = new Meta(cleanName(name), meta.mainClass, meta.runConfigs, meta.buildMode, meta.jdkPath);
             if (hasMain) {
                 if (mainClass == null) mainClass = "";
                 if (!mainClass.isBlank() && !mainClass.matches("[A-Za-z_][\\w$]*(\\.[A-Za-z_][\\w$]*)*")) {
                     throw new RequestFail(400, "That doesn't look like a Java class name.");
                 }
-                meta = new Meta(meta.name, mainClass, meta.runConfigs);
+                meta = new Meta(meta.name, mainClass, meta.runConfigs, meta.buildMode, meta.jdkPath);
             }
             if (hasConfigs) {
-                meta = new Meta(meta.name, meta.mainClass, sanitizeConfigs(runConfigs));
+                meta = new Meta(meta.name, meta.mainClass, sanitizeConfigs(runConfigs), meta.buildMode, meta.jdkPath);
+            }
+            if (hasBuildMode) {
+                meta = new Meta(meta.name, meta.mainClass, meta.runConfigs, SmartBuild.normalizeMode(buildMode), meta.jdkPath);
+            }
+            if (hasJdkPath) {
+                String cleanJdk = jdkPath == null ? "" : jdkPath.trim();
+                meta = new Meta(meta.name, meta.mainClass, meta.runConfigs, meta.buildMode, cleanJdk);
             }
             try {
                 writeMeta(dir, meta);
@@ -521,6 +540,16 @@ public final class Projects {
                 throw new RequestFail(500, "Couldn't update the project.");
             }
         }
+    }
+
+    public String projectBuildMode(String id) {
+        Path dir = projectDir(id);
+        return readMeta(dir).buildMode;
+    }
+
+    public String projectJdkPath(String id) {
+        Path dir = projectDir(id);
+        return readMeta(dir).jdkPath;
     }
 
     private static Json.Arr sanitizeConfigs(Json.Arr raw) {
@@ -631,7 +660,8 @@ public final class Projects {
 
     public static boolean skip(String rel) {
         for (String part : rel.split("/")) {
-            if (part.equals(".lark-out") || part.equals(".lark-check") || part.equals("out") || part.equals("bin")
+            if (part.equals(".lark-out") || part.equals(".lark-check") || part.equals(".lark-smartbuild")
+                    || part.equals("out") || part.equals("bin")
                     || part.equals(".git") || part.equals(".idea") || part.equals(".vscode")) {
                 return true;
             }
@@ -1186,8 +1216,12 @@ public final class Projects {
             String name = obj.str("name", fallback);
             if (name == null || name.isBlank()) name = fallback;
             Json.Arr configs = obj.arr("runConfigs");
+            String buildMode = SmartBuild.normalizeMode(obj.str("buildMode", "smartbuild"));
+            String jdkPath = obj.str("jdkPath", "");
             return new Meta(name, obj.str("mainClass", ""),
-                    configs == null ? new Json.Arr() : sanitizeConfigs(configs));
+                    configs == null ? new Json.Arr() : sanitizeConfigs(configs),
+                    buildMode,
+                    jdkPath == null ? "" : jdkPath);
         } catch (RuntimeException | IOException e) {
             return new Meta(fallback, "");
         }
@@ -1197,6 +1231,8 @@ public final class Projects {
         Json.Obj obj = new Json.Obj()
                 .put("name", meta.name)
                 .put("mainClass", meta.mainClass == null ? "" : meta.mainClass)
+                .put("buildMode", meta.buildMode == null || meta.buildMode.isBlank() ? "smartbuild" : meta.buildMode)
+                .put("jdkPath", meta.jdkPath == null ? "" : meta.jdkPath)
                 .put("runConfigs", meta.runConfigs == null ? new Json.Arr() : meta.runConfigs);
         Path path = dir.resolve(".lark.json");
         if (!NativeTools.writeFile(path, obj.write())) Files.writeString(path, obj.write());

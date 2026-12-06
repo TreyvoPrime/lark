@@ -49,8 +49,9 @@
     const button = document.getElementById('scratch-on-top');
     button.disabled = true;
     try {
-      const response = await fetch('/api/scratch/always-on-top', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lark': '1' }, body: JSON.stringify({ id, enabled }) });
-      const result = await response.json();
+      const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+      const response = await netFetch('/api/scratch/always-on-top', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lark': '1' }, body: JSON.stringify({ id, enabled }) });
+      const result = await response.json().catch(() => ({ ok: false, error: 'Window control failed' }));
       if (!response.ok) throw new Error(result.error || 'Window control failed');
       item.alwaysOnTop = enabled;
       button.setAttribute('aria-pressed', String(enabled));

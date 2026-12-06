@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="slate">
+<html lang="en" data-theme="lark-dark" data-theme-mode="dark" data-density="comfortable">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,64 +11,73 @@
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/app.css?v=__LARK_V__">
   <link rel="stylesheet" href="css/ide-polish.css?v=__LARK_V__">
+  <link rel="stylesheet" href="css/workspace-v2.css?v=__LARK_V__">
+  <link rel="stylesheet" href="css/settings.css?v=__LARK_V__">
+  <link rel="stylesheet" href="css/chromatic.css?v=__LARK_V__">
   <link rel="stylesheet" href="css/flow.css?v=__LARK_V__">
   <link rel="stylesheet" href="css/share.css?v=__LARK_V__">
+  <link rel="stylesheet" href="css/account.css?v=__LARK_V__">
+  <link rel="stylesheet" href="css/quickfix.css?v=__LARK_V__">
   <script src="js/theme-boot.js?v=__LARK_V__"></script>
+  <script src="js/themes.js?v=__LARK_V__"></script>
   <script src="js/input-assistance.js?v=__LARK_V__"></script>
 </head>
 <body>
   <div id="shell">
     <header id="top">
-      <button type="button" class="brand" id="brand-home" title="Home" aria-label="Lark home">
-        <img src="favicon.png" alt="" aria-hidden="true">
-        <span class="word">Lark</span>
-      </button>
-
-      <div class="top-group" role="group" aria-label="Navigate">
-        <button id="files-toggle" type="button" title="Toggle files (Ctrl+B)">Files</button>
-        <button id="console-toggle" type="button" title="Show or hide output">Terminal</button>
-        <button id="project-search" type="button" title="Search in project (Ctrl+Shift+F)">Search</button>
-        <button id="project" type="button" class="project-pick" title="Switch project" aria-haspopup="dialog" aria-expanded="false">
+      <div id="top-left" class="top-zone" role="group" aria-label="Workspace">
+        <button type="button" class="brand" id="brand-home" title="Lark Welcome &amp; Home" aria-label="Lark home">
+          <img src="favicon.png" alt="" aria-hidden="true">
+          <span class="word">Lark</span>
+        </button>
+        <button id="project-menu" type="button" class="project-pick" data-pop="menu-project" title="Project actions &amp; switch project" aria-haspopup="menu" aria-expanded="false">
           <span class="project-pick-label" id="project-pick-label">No project</span>
           <span class="project-pick-caret" aria-hidden="true">▾</span>
         </button>
-        <button id="project-menu" type="button" data-pop="menu-project">Export</button>
-        <button id="github" type="button" title="Clone or push with GitHub">GitHub</button>
+        <button id="file-menu-btn" type="button" data-pop="menu-file" title="File menu" aria-haspopup="menu" aria-expanded="false">File <span aria-hidden="true">▾</span></button>
+        <button id="github" type="button" title="GitHub sync &amp; push (Alt+G)" data-shortcut-id="tools.github">
+          <svg class="ui-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.5a6.5 6.5 0 0 0-2.05 12.67c.32.06.44-.14.44-.31v-1.1c-1.81.39-2.19-.77-2.19-.77-.3-.75-.72-.95-.72-.95-.59-.4.04-.39.04-.39.65.05 1 .67 1 .67.58 1 1.52.71 1.89.54.06-.42.23-.71.41-.87-1.45-.16-2.97-.72-2.97-3.22 0-.71.26-1.29.67-1.75-.07-.16-.29-.83.06-1.72 0 0 .55-.18 1.8.67a6.2 6.2 0 0 1 3.28 0c1.25-.85 1.8-.67 1.8-.67.35.89.13 1.56.06 1.72.42.46.67 1.04.67 1.75 0 2.51-1.52 3.06-2.98 3.22.24.2.44.6.44 1.21v1.8c0 .17.12.37.44.31A6.5 6.5 0 0 0 8 1.5z"/></svg>
+          <span>GitHub</span>
+        </button>
+        <button id="share-open" type="button" title="Lark Share collaboration (Alt+H)" aria-haspopup="dialog" data-shortcut-id="tools.share">
+          <svg class="ui-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="11.5" cy="4" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="4.5" cy="8" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="11.5" cy="12" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><line x1="6.1" y1="7.1" x2="9.9" y2="4.9" stroke="currentColor" stroke-width="1.3"/><line x1="6.1" y1="8.9" x2="9.9" y2="11.1" stroke="currentColor" stroke-width="1.3"/></svg>
+          <span>Share</span>
+        </button>
       </div>
 
-      <span class="top-sep" aria-hidden="true"></span>
-
-      <div class="top-group" role="group" aria-label="Code">
-        <button id="java-assist" type="button" data-pop="menu-assist" title="Code helpers and snippets">Assist</button>
-        <button id="extras" type="button" data-pop="menu-extras" title="Extra tools">Extras</button>
-        <button id="beautify" type="button" title="Fix indentation (Shift+Alt+F)">Beautify</button>
-      </div>
-
-      <div class="grow"></div>
-
-      <div class="top-group top-group-run" role="group" aria-label="Run">
-        <label class="main-pick">
-          <span>Main</span>
-          <select id="main-class"></select>
+      <div id="top-center" class="top-zone top-group-run exec-pill" role="group" aria-label="Execution">
+        <label class="main-pick" title="Entry point class">
+          <select id="main-class" aria-label="Main class entry point"></select>
         </label>
-        <button id="run" type="button" class="primary run-btn" title="Ctrl+Enter">Run</button>
-        <button id="debug" type="button" title="Start debugger (F5)">Debug</button>
+        <button id="run" type="button" class="primary run-btn" title="Run project (F5)">
+          <svg class="ui-ico run-ico" viewBox="0 0 16 16" aria-hidden="true"><polygon points="5,3 13,8 5,13" fill="currentColor"/></svg>
+          <span class="run-label">Run</span>
+        </button>
+        <button id="debug" type="button" class="exec-debug-btn" title="Start debugger (F9)">
+          <svg class="ui-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M8 3.5V5M5 4.2l1.2 1.2M11 4.2L9.8 5.4M3.2 8.5h1.5M11.3 8.5h1.5M4.2 12l1.4-1M11.8 12l-1.4-1" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+          <span>Debug</span>
+        </button>
+        <div id="top-debug-ctx" class="exec-debug-ctx" hidden role="group" aria-label="Active debugger controls">
+          <button id="top-dbg-continue" type="button" title="Continue (F5)">Continue</button>
+          <button id="top-dbg-next" type="button" title="Step over (F10)">Over</button>
+          <button id="top-dbg-step" type="button" title="Step into (F11)">Into</button>
+          <button id="top-dbg-stop" type="button" class="danger" title="Stop debugger">End</button>
+        </div>
       </div>
 
-      <span class="top-sep" aria-hidden="true"></span>
-
-      <div class="top-group" role="group" aria-label="View">
-        <button id="split-editor" type="button" title="Split editor (Ctrl+\)">Split</button>
-        <button id="scratch" type="button" title="Scratch pad (Space+.)">Scratch</button>
-      </div>
-
-      <span class="top-sep" aria-hidden="true"></span>
-
-      <div class="top-group top-group-prefs" role="group" aria-label="Preferences">
-        <button id="share-open" type="button" title="Lark Share: encrypted LAN collaboration" aria-haspopup="dialog">Share</button>
-        <button id="theme" type="button" title="Themes">Themes</button>
-        <button id="settings" type="button" data-pop="menu-settings" title="Settings" aria-label="Settings">Settings</button>
-        <button id="help" type="button" data-pop="menu-help" aria-label="Keyboard shortcuts">?</button>
+      <div id="top-right" class="top-zone top-group-prefs" role="group" aria-label="Tools and preferences">
+        <div id="pinned-tools" role="group" aria-label="Pinned tools"></div>
+        <button id="focus-exit-pill" type="button" hidden title="Exit Focus mode (Alt+Z)">Focus · Exit</button>
+        <button id="java-assist" type="button" data-pop="menu-assist" title="Code actions, Quick Fix &amp; refactoring" aria-haspopup="menu" aria-expanded="false">Code <span aria-hidden="true">▾</span></button>
+        <button id="extras" type="button" data-pop="menu-extras" title="Tools: Lark Flow, UML, Scratch, Assignment" aria-haspopup="menu" aria-expanded="false">Tools <span aria-hidden="true">▾</span></button>
+        <button id="layout-btn" type="button" data-pop="menu-layout" title="Workspace modes, layout &amp; themes" aria-haspopup="menu" aria-expanded="false">Layout <span aria-hidden="true">▾</span></button>
+        <button id="settings" type="button" title="Settings (Ctrl+,)" aria-label="Settings">
+          <svg class="ui-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2.2v1.6M8 12.2v1.6M2.2 8h1.6M12.2 8h1.6M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9L11 5M5 11l-1.1 1.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+          <span>Settings</span>
+        </button>
+        <button id="account-btn" type="button" class="account-btn" title="Lark Account" aria-label="Lark Account" aria-haspopup="dialog" aria-expanded="false">
+          <span class="account-btn-avatar"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M2.8 13.5c.7-2.4 2.7-3.7 5.2-3.7s4.5 1.3 5.2 3.7" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></span>
+        </button>
       </div>
       <details id="toolbar-more" hidden>
         <summary>More</summary>
@@ -78,18 +87,61 @@
     </header>
 
     <div id="workspace">
-      <aside id="files">
+      <nav id="activity-rail" aria-label="Workspace views">
+        <button id="files-toggle" type="button" class="rail-btn" title="Toggle sidebar (Ctrl+E)" aria-label="Toggle sidebar">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><line x1="6" y1="3" x2="6" y2="13"/></svg>
+        </button>
+        <div class="rail-divider" aria-hidden="true"></div>
+        <button type="button" class="rail-btn is-active" data-activity="explorer" title="Explorer (Alt+1)" aria-label="Explorer" aria-selected="true">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2z"/></svg>
+        </button>
+        <button type="button" class="rail-btn" data-activity="search" title="Search in project (Alt+2)" aria-label="Search in project" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><line x1="10.2" y1="10.2" x2="13.5" y2="13.5"/></svg>
+        </button>
+        <button type="button" class="rail-btn" data-activity="bookmarks" title="Bookmarks (Alt+3)" aria-label="Bookmarks" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.5h7.6v11L8 10.7l-3.8 2.8z"/></svg>
+        </button>
+        <button type="button" class="rail-btn" data-activity="outline" title="Outline (Alt+4)" aria-label="Outline" aria-selected="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><line x1="3" y1="4.5" x2="13" y2="4.5"/><line x1="5.5" y1="8" x2="13" y2="8"/><line x1="5.5" y1="11.5" x2="11.5" y2="11.5"/></svg>
+        </button>
+        <div class="rail-spacer" aria-hidden="true"></div>
+        <button id="rail-palette" type="button" class="rail-btn" title="Command Palette (Ctrl+K)" aria-label="Command Palette">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="3.5,5 7,8 3.5,11"/><line x1="8.5" y1="11" x2="13" y2="11"/></svg>
+        </button>
+        <button id="rail-shortcuts" type="button" class="rail-btn" title="Keyboard Shortcuts" aria-label="Keyboard Shortcuts">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="8" rx="1.5"/><line x1="4.5" y1="6.8" x2="4.5" y2="6.8"/><line x1="7.5" y1="6.8" x2="7.5" y2="6.8"/><line x1="10.5" y1="6.8" x2="10.5" y2="6.8"/><line x1="5" y1="9.6" x2="11" y2="9.6"/></svg>
+        </button>
+        <button id="rail-settings" type="button" class="rail-btn" title="Settings (Ctrl+,)" aria-label="Settings">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.6M8 12.2v1.6M2.2 8h1.6M12.2 8h1.6M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9L11 5M5 11l-1.1 1.1"/></svg>
+        </button>
+      </nav>
+      <aside id="files" data-active-view="explorer">
         <div class="splitter" data-split="files"></div>
         <div class="pane-head tray-head">
           <div class="tray-title">
             <span class="tray-label">Explorer</span>
           </div>
           <span class="pane-actions tray-actions" role="group" aria-label="New">
-            <button type="button" id="outline-show" title="Show project and outline" aria-label="Show project and outline" hidden>▤</button>
+            <button type="button" id="outline-show" title="Show Outline" aria-label="Show Outline" hidden>▤</button>
             <button type="button" id="tray-new" class="tray-new" title="New class, file, or folder" aria-label="New" aria-haspopup="menu">+</button>
           </span>
         </div>
         <div id="tree" class="file-tray"></div>
+        <section id="sidebar-search-pane" aria-label="Project Search">
+          <div class="pane-head tray-head">
+            <div class="tray-title"><span class="tray-label">Search</span></div>
+          </div>
+          <div class="sidebar-search-controls">
+            <div class="sidebar-search-row">
+              <input id="sidebar-search-input" type="search" placeholder="Find across files…" spellcheck="false" autocomplete="off" aria-label="Search across project files">
+            </div>
+            <div class="sidebar-search-meta">
+              <label><input id="sidebar-search-case" type="checkbox"> Match case</label>
+              <span id="sidebar-search-meta">Search across project files</span>
+            </div>
+          </div>
+          <div id="sidebar-search-results"></div>
+        </section>
         <section id="bookmark-panel" class="bookmark-panel">
           <div class="splitter bookmark-splitter" data-split="bookmarks" title="Drag to resize Bookmarks"></div>
           <div class="pane-head bookmark-head"><button type="button" id="bookmark-collapse" aria-expanded="true" aria-controls="bookmark-content" title="Collapse Bookmarks">▾</button><span>Bookmarks</span><div class="bookmark-head-actions"><button type="button" id="bookmark-groups" title="Manage bookmark groups">Groups</button><button type="button" id="bookmark-toggle" title="Toggle bookmark at caret" aria-label="Toggle bookmark at caret">+</button></div></div>
@@ -119,7 +171,9 @@
           <div id="editors-row">
             <div class="editor-col" id="editor-col-a">
               <div id="tabs"></div>
+              <div id="editor-breadcrumbs" aria-label="Breadcrumbs" hidden></div>
               <div id="editor"></div>
+              <div id="settings-view" class="settings-view" hidden></div>
             </div>
             <div class="editor-split-bar" id="editor-split-bar" hidden title="Drag to resize"></div>
             <div class="editor-col" id="editor-col-b" hidden>
@@ -193,6 +247,23 @@
             <button type="button" id="dbg-stop" class="danger">Stop</button>
             <span id="dbg-status" class="debug-status">Not debugging</span>
           </div>
+          <div id="sb-notice-bar" class="sb-notice-bar" hidden>
+            <span id="sb-notice-text" class="sb-notice-text"></span>
+            <div class="sb-notice-actions">
+              <button type="button" id="sb-run-last-good" hidden>Run last working build</button>
+              <button type="button" id="sb-verify-quick" hidden>Lark Verify…</button>
+              <button type="button" id="sb-export-quick" hidden>Export Standard Java…</button>
+              <button type="button" id="sb-notice-dismiss" aria-label="Dismiss notice">×</button>
+            </div>
+          </div>
+          <div id="console-mode-bar" class="console-mode-bar" hidden>
+            <span id="console-mode-summary" class="path-note">Compiler output</span>
+            <div class="console-mode-tabs" role="tablist" aria-label="Compiler output format">
+              <button type="button" id="console-mode-simple" class="console-mode-btn" role="tab" aria-selected="false">Simple</button>
+              <button type="button" id="console-mode-raw" class="console-mode-btn on" role="tab" aria-selected="true">Raw Dump</button>
+            </div>
+          </div>
+          <div id="console-simple-view" hidden></div>
           <pre id="console-out">Run a class and the output shows up here.</pre>
           <div id="problems" hidden></div>
           <div id="debug-pane" hidden>
@@ -238,37 +309,52 @@
       </div>
     </div>
     <footer id="status">
+      <button type="button" id="console-toggle" class="status-pill-btn" title="Toggle bottom panel (Ctrl+J)" aria-expanded="true">Terminal / Panel</button>
       <span id="status-path">Lark</span>
       <span id="status-save"></span>
-      <span id="status-check" title="Live compile check"></span>
+      <button type="button" id="status-problems-btn" class="status-pill-btn" title="Open Problems tab"><span id="status-check" title="Live compile check"></span></button>
       <span id="status-sig"></span>
       <span class="grow"></span>
       <span id="status-cursor">Ln 1, Col 1</span>
       <span id="status-java"></span>
+      <button type="button" id="status-theme-pill" class="status-pill-btn" title="Color theme — click to switch or customize">Lark Dark</button>
+      <button type="button" id="sb-mode-pill" class="status-pill-btn" title="Click to toggle Auto Build Mode vs Standard Java Mode">Auto Build</button>
+      <button type="button" id="status-mode-pill" class="status-pill-btn" title="Cycle workspace mode">Developer</button>
     </footer>
   </div>
 
   <div id="menu-project" class="popover menu menu-panel menu-panel-sm" hidden>
     <div class="menu-panel-head">
       <strong>Project</strong>
-      <p class="path-note">Create, import, or share the open folder.</p>
+      <p class="path-note">Create, switch, import, package, or export projects.</p>
     </div>
-    <section class="menu-panel-section" aria-label="Open">
-      <h3 class="menu-panel-label">Open</h3>
+    <section class="menu-panel-section" aria-label="Workspace projects">
+      <h3 class="menu-panel-label">Workspace</h3>
       <div class="menu-panel-grid">
-        <button type="button" data-act="new-project">New project</button>
-        <button type="button" data-act="import-file">Import file</button>
-        <button type="button" data-act="import-folder">Import folder</button>
-        <button type="button" data-act="import-zip">Import zip</button>
+        <button type="button" id="project" title="Switch or browse all projects (Alt+P)" aria-haspopup="dialog" aria-expanded="false">Switch / Recent… <kbd class="menu-kbd">Alt+P</kbd></button>
+        <button type="button" data-act="new-project">New project…</button>
+        <button type="button" data-act="import-folder">Open folder…</button>
+        <button type="button" data-act="import-zip">Import zip…</button>
         <button type="button" data-act="show-welcome">Welcome page</button>
       </div>
     </section>
-    <section class="menu-panel-section" aria-label="Share">
-      <h3 class="menu-panel-label">Share</h3>
+    <section class="menu-panel-section" aria-label="Build and Verify">
+      <h3 class="menu-panel-label">Build &amp; Verify</h3>
       <div class="menu-panel-grid">
-        <button type="button" data-act="download">Download zip</button>
-        <button type="button" data-act="open-project-folder">Open Project in File Explorer</button>
-        <button type="button" data-act="reveal-current-file">Reveal Current File in File Explorer</button>
+        <button type="button" data-act="sb-build">Build project</button>
+        <button type="button" data-act="sb-clean">Clean &amp; rebuild</button>
+        <button type="button" data-act="sb-verify">Lark Verify…</button>
+        <button type="button" data-act="sb-export">Export Standard Java…</button>
+        <button type="button" id="sb-mode-toggle" data-act="sb-toggle-mode" title="Compiles mismatched files, multiple public classes, and packages safely without modifying source files.">Mode: Auto Build</button>
+      </div>
+    </section>
+    <section class="menu-panel-section" aria-label="Export and package">
+      <h3 class="menu-panel-label">Export &amp; Files</h3>
+      <div class="menu-panel-grid">
+        <button type="button" data-act="download">Export project (zip)</button>
+        <button type="button" data-act="import-file">Import files into project…</button>
+        <button type="button" data-act="open-project-folder">Open folder in Explorer</button>
+        <button type="button" data-act="reveal-current-file">Reveal file in Explorer</button>
         <button type="button" data-act="copy-path">Copy folder path</button>
       </div>
     </section>
@@ -280,29 +366,73 @@
     </section>
     <p id="path-note" class="path-note menu-panel-foot"></p>
   </div>
+  <div id="menu-file" class="popover menu menu-panel menu-panel-sm" hidden>
+    <div class="menu-panel-head">
+      <strong>File</strong>
+      <p class="path-note">Create, open, save, rename, or reopen files.</p>
+    </div>
+    <section class="menu-panel-section" aria-label="File actions">
+      <div class="menu-panel-grid">
+        <button type="button" data-cmd="file.new">New file / class… <kbd class="menu-kbd">Ctrl+N</kbd></button>
+        <button type="button" data-cmd="file.open">Open file… <kbd class="menu-kbd">Ctrl+O</kbd></button>
+        <button type="button" data-cmd="file.save">Save <kbd class="menu-kbd">Ctrl+S</kbd></button>
+        <button type="button" data-cmd="file.saveAll">Save all <kbd class="menu-kbd">Alt+S</kbd></button>
+        <button type="button" data-cmd="file.rename">Rename file… <kbd class="menu-kbd">F2</kbd></button>
+        <button type="button" data-cmd="file.close">Close tab <kbd class="menu-kbd">Ctrl+W</kbd></button>
+        <button type="button" data-cmd="tab.reopen">Reopen closed tab <kbd class="menu-kbd">Alt+T</kbd></button>
+      </div>
+    </section>
+  </div>
   <div id="menu-extras" class="popover menu menu-panel menu-panel-sm" hidden>
     <div class="menu-panel-head">
-      <strong>Extras</strong>
-      <p class="path-note">Homework helpers</p>
+      <strong>Tools</strong>
+      <p class="path-note">Visualization, scratchpad, and learning tools.</p>
     </div>
-    <section class="menu-panel-section" aria-label="Helpers">
-      <h3 class="menu-panel-label">Helpers</h3>
+    <section class="menu-panel-section" aria-label="Specialized tools">
+      <h3 class="menu-panel-label">Workspace Tools</h3>
       <div class="menu-panel-grid">
-        <button type="button" data-extra="flow" title="Visualize Java control flow">Lark Flow…</button>
-        <button type="button" data-extra="uml" title="UML class diagram">UML diagram…</button>
-        <button type="button" data-extra="assign" title="Assignment helper">Assignment…</button>
-        <button type="button" id="code-image">Export code image…</button>
+        <button type="button" data-extra="flow" data-shortcut-id="tools.flow" title="Visualize Java control flow (Alt+L)">Lark Flow… <kbd class="menu-kbd">Alt+L</kbd></button>
+        <button type="button" data-extra="uml" data-shortcut-id="tools.uml" title="UML class diagram (Alt+U)">UML diagram… <kbd class="menu-kbd">Alt+U</kbd></button>
+        <button type="button" data-extra="assign" data-shortcut-id="tools.assign" title="Assignment helper (Alt+A)">Assignment… <kbd class="menu-kbd">Alt+A</kbd></button>
+        <button type="button" id="scratch" data-shortcut-id="tools.scratch" title="Toggle Scratch pad (Alt+N)">Scratch pad <kbd class="menu-kbd">Alt+N</kbd></button>
+        <button type="button" id="code-image" data-shortcut-id="tools.codeImage" title="Export code image (Alt+C)">Export code image… <kbd class="menu-kbd">Alt+C</kbd></button>
+      </div>
+    </section>
+  </div>
+  <div id="menu-layout" class="popover menu menu-panel menu-panel-sm" hidden>
+    <div class="menu-panel-head">
+      <strong>Layout</strong>
+      <p class="path-note">Workspace modes, splits, panels, and appearance.</p>
+    </div>
+    <section class="menu-panel-section" aria-label="Workspace modes">
+      <h3 class="menu-panel-label">Workspace Mode</h3>
+      <div class="menu-panel-grid">
+        <button type="button" data-ws-mode="essential">Essential (clean)</button>
+        <button type="button" data-ws-mode="developer" class="is-active">Developer (standard)</button>
+        <button type="button" data-ws-mode="focus">Focus mode <kbd class="menu-kbd">Alt+Z</kbd></button>
+      </div>
+    </section>
+    <section class="menu-panel-section" aria-label="Panels and editor">
+      <h3 class="menu-panel-label">Panels &amp; Themes</h3>
+      <div class="menu-panel-grid">
+        <button type="button" id="split-editor" data-shortcut-id="view.splitEditor">Split editor <kbd class="menu-kbd">Ctrl+\</kbd></button>
+        <button type="button" data-cmd="view.toggleSidebar">Toggle sidebar <kbd class="menu-kbd">Ctrl+E</kbd></button>
+        <button type="button" data-cmd="view.toggleTerminal">Toggle bottom panel <kbd class="menu-kbd">Ctrl+J</kbd></button>
+        <button type="button" data-cmd="view.fullscreen">Fullscreen panel <kbd class="menu-kbd">Alt+Enter</kbd></button>
+        <button type="button" id="theme" data-shortcut-id="workbench.themes">Themes… <kbd class="menu-kbd">Alt+M</kbd></button>
+        <button type="button" id="help" data-shortcut-id="workbench.help" data-pop="menu-help">Shortcut guide <kbd class="menu-kbd">Alt+F1</kbd></button>
+        <button type="button" id="layout-reset-btn">Reset workspace layout</button>
       </div>
     </section>
   </div>
   <div id="menu-assist" class="popover menu menu-panel menu-panel-assist" hidden>
     <div class="menu-panel-head">
-      <strong>Assist</strong>
-      <p class="path-note">Drag to preview. Click a name to insert.</p>
+      <strong>Code</strong>
+      <p class="path-note">Quick Fix, Smart Explain, refactoring, and blocks.</p>
     </div>
-    <div class="assist-tabs" role="tablist" aria-label="Assist modes">
+    <div class="assist-tabs" role="tablist" aria-label="Code panel tabs">
       <button type="button" class="assist-tab is-active" role="tab" aria-selected="true" data-assist-tab="blocks">Blocks</button>
-      <button type="button" class="assist-tab" role="tab" aria-selected="false" data-assist-tab="tools">Tools</button>
+      <button type="button" class="assist-tab" role="tab" aria-selected="false" data-assist-tab="tools">Actions</button>
     </div>
 
     <div class="assist-pane is-active" data-assist-pane="blocks" role="tabpanel">
@@ -310,39 +440,39 @@
     </div>
 
     <div class="assist-pane" data-assist-pane="tools" role="tabpanel" hidden>
-      <section class="menu-panel-section" aria-label="Quick">
-        <h3 class="menu-panel-label">Quick</h3>
+      <section class="menu-panel-section" aria-label="Java Intelligence">
+        <h3 class="menu-panel-label">Java Intelligence</h3>
         <div class="menu-panel-grid">
-          <button type="button" data-assist="beautify" title="Beautify indentation">Beautify</button>
-          <button type="button" data-assist="main" title="Insert main method before class close">main method</button>
+          <button type="button" data-cmd="code.quickFix" title="Quick Fix at cursor (Ctrl+.)">Quick Fix <kbd class="menu-kbd">Ctrl+.</kbd></button>
+          <button type="button" data-cmd="code.quickFixAll" title="Quick Fix All safe issues (Alt+.)">Quick Fix All… <kbd class="menu-kbd">Alt+.</kbd></button>
+          <button type="button" data-cmd="code.smartExplain" title="Smart Explain active diagnostic (Alt+E)">Smart Explain <kbd class="menu-kbd">Alt+E</kbd></button>
+          <button type="button" id="beautify" data-assist="beautify" data-shortcut-id="edit.beautify" title="Beautify indentation (Alt+F)">Beautify <kbd class="menu-kbd">Alt+F</kbd></button>
+          <button type="button" data-cmd="code.organizeImports" title="Organize imports (Alt+I)">Organize imports <kbd class="menu-kbd">Alt+I</kbd></button>
           <button type="button" data-assist="check" title="Compile check now">Compile check</button>
-          <button type="button" data-assist="homework" title="Customize a homework block…">Customize block…</button>
-        </div>
-      </section>
-      <section class="menu-panel-section" aria-label="Generate">
-        <h3 class="menu-panel-label">Generate</h3>
-        <div class="menu-panel-grid">
-          <button type="button" data-assist="getters" title="Generate getters / setters">getters / setters…</button>
-          <button type="button" data-assist="ctor" title="Generate constructor">constructor…</button>
-          <button type="button" data-assist="tostring" title="Generate toString">toString…</button>
-          <button type="button" data-assist="equals" title="Generate equals / hashCode">equals / hashCode…</button>
         </div>
       </section>
       <section class="menu-panel-section" aria-label="Navigate and refactor">
         <h3 class="menu-panel-label">Navigate &amp; refactor</h3>
         <div class="menu-panel-grid">
-          <button type="button" data-assist="goto" title="Go to definition">Go to definition</button>
-          <button type="button" data-assist="usages" title="Find usages">Find usages</button>
-          <button type="button" data-assist="rename" title="Rename symbol">Rename…</button>
-          <button type="button" data-assist="rename-file" title="Rename in file (multi-cursor)">Rename in file</button>
-          <button type="button" data-assist="extract" title="Extract method">Extract method…</button>
-          <button type="button" data-assist="introduce" title="Introduce variable">Introduce var…</button>
-          <button type="button" data-assist="summary" title="Show class members">Class members</button>
-          <button type="button" data-assist="import" title="Suggest import for word at cursor">Suggest import</button>
-          <button type="button" data-assist="fix" title="Quick fix: missing accessors">Quick fix</button>
-          <button type="button" data-assist="explain" title="Explain Java keywords">Explain keywords</button>
-          <button type="button" data-assist="brace" title="Jump to matching brace">Matching brace</button>
-          <button type="button" data-assist="search" title="Search in project">Search project…</button>
+          <button type="button" data-assist="goto" data-shortcut-id="code.goToDefinition">Go to definition <kbd class="menu-kbd">F12</kbd></button>
+          <button type="button" data-assist="usages" data-shortcut-id="code.findReferences">Find references <kbd class="menu-kbd">Alt+R</kbd></button>
+          <button type="button" data-assist="rename" data-shortcut-id="code.renameSymbol">Rename symbol… <kbd class="menu-kbd">F2</kbd></button>
+          <button type="button" data-assist="rename-file">Rename in file</button>
+          <button type="button" data-assist="extract">Extract method…</button>
+          <button type="button" data-assist="introduce">Introduce var…</button>
+          <button type="button" data-assist="summary">Class members</button>
+          <button type="button" data-assist="brace" data-shortcut-id="code.matchingBrace">Matching brace <kbd class="menu-kbd">Ctrl+M</kbd></button>
+        </div>
+      </section>
+      <section class="menu-panel-section" aria-label="Generate">
+        <h3 class="menu-panel-label">Generate</h3>
+        <div class="menu-panel-grid">
+          <button type="button" data-assist="main">main method</button>
+          <button type="button" data-assist="getters">getters / setters…</button>
+          <button type="button" data-assist="ctor">constructor…</button>
+          <button type="button" data-assist="tostring">toString…</button>
+          <button type="button" data-assist="equals">equals / hashCode…</button>
+          <button type="button" data-assist="homework">Customize block…</button>
         </div>
       </section>
     </div>
@@ -351,20 +481,62 @@
     <div class="theme-overlay-card" role="dialog" aria-modal="true" aria-labelledby="theme-overlay-title">
       <div class="theme-overlay-head">
         <div>
-          <strong id="theme-overlay-title">Themes</strong>
-          <p class="path-note">Click a theme to try it — the panel stays open so you can keep browsing.</p>
+          <strong id="theme-overlay-title">Chromatic Theme Studio</strong>
+          <p class="path-note">Live-preview palettes, syntax colors, accents, system sync, or custom JSON themes.</p>
         </div>
         <div class="theme-overlay-tools">
           <button type="button" id="theme-prev" title="Previous theme">←</button>
           <button type="button" id="theme-next" title="Next theme">→</button>
-          <button type="button" id="theme-overlay-close" aria-label="Close themes">×</button>
+          <button type="button" id="theme-overlay-close" aria-label="Cancel and close">×</button>
         </div>
       </div>
-      <div class="theme-filter-bar" role="tablist" aria-label="Theme categories">
-        <button type="button" class="theme-filter-btn on" data-theme-filter="all" role="tab" aria-selected="true">All</button>
-        <button type="button" class="theme-filter-btn" data-theme-filter="distinct" role="tab" aria-selected="false">Distinct</button>
+      <div class="theme-browser-controls">
+        <div class="theme-filter-bar" role="tablist" aria-label="Theme polarity">
+          <button type="button" class="theme-filter-btn on" data-theme-filter="all" role="tab" aria-selected="true">All</button>
+          <button type="button" class="theme-filter-btn" data-theme-filter="dark" role="tab" aria-selected="false">Dark</button>
+          <button type="button" class="theme-filter-btn" data-theme-filter="light" role="tab" aria-selected="false">Light</button>
+        </div>
+        <input id="theme-search" class="theme-browser-search" type="search" placeholder="Filter themes…" spellcheck="false" autocomplete="off" aria-label="Filter themes">
+      </div>
+      <div class="theme-customize-strip">
+        <div class="theme-cust-field">
+          <label for="theme-syntax-select">Syntax Highlight Palette</label>
+          <div class="theme-cust-row">
+            <select id="theme-syntax-select" aria-label="Independent syntax palette"></select>
+          </div>
+        </div>
+        <div class="theme-cust-field">
+          <label>Accent Color</label>
+          <div class="theme-cust-row">
+            <div id="theme-accent-dots" class="accent-dots"></div>
+            <input id="theme-accent-picker" type="color" value="#4EC4B4" title="Pick custom accent color" aria-label="Custom accent color">
+          </div>
+        </div>
+        <div class="theme-cust-field">
+          <label for="theme-sync-select">System Theme Sync</label>
+          <div class="theme-cust-row">
+            <select id="theme-sync-select" aria-label="Theme sync mode">
+              <option value="manual">Manual choice</option>
+              <option value="system">Follow OS light / dark</option>
+            </select>
+            <select id="theme-sync-light" aria-label="Preferred light theme" hidden></select>
+            <select id="theme-sync-dark" aria-label="Preferred dark theme" hidden></select>
+          </div>
+        </div>
       </div>
       <div id="theme-grid" class="theme-grid"></div>
+      <div class="theme-overlay-foot">
+        <div class="theme-foot-group">
+          <button type="button" id="theme-import-btn">Import JSON…</button>
+          <input id="theme-import-file" type="file" accept=".json,application/json" hidden>
+          <button type="button" id="theme-export-btn">Export JSON</button>
+          <button type="button" id="theme-reset-btn">Restore Default</button>
+        </div>
+        <div class="theme-foot-group">
+          <button type="button" id="theme-cancel-btn">Cancel</button>
+          <button type="button" id="theme-apply-btn" class="primary">Apply Theme</button>
+        </div>
+      </div>
     </div>
   </div>
   <div id="project-overlay" class="theme-overlay project-overlay" hidden>
@@ -381,108 +553,6 @@
       </div>
       <div id="project-grid" class="theme-grid project-grid"></div>
     </div>
-  </div>
-  <div id="menu-settings" class="popover settings-pop menu-panel" hidden>
-    <div class="menu-panel-head">
-      <strong>Settings</strong>
-      <p class="path-note">Display, editor, save, and updates.</p>
-    </div>
-    <section class="menu-panel-section" aria-label="Display">
-      <h3 class="menu-panel-label">Display</h3>
-      <div class="settings-sticky">
-        <label class="settings-row">Font size
-          <input id="setting-font" type="range" min="11" max="24" step="1" value="14">
-          <output id="setting-font-out">14</output>
-        </label>
-        <label class="settings-row">Editor scale
-          <input id="setting-zoom" type="range" min="80" max="150" step="5" value="100">
-          <output id="setting-zoom-out">100%</output>
-        </label>
-        <div class="settings-actions">
-          <button type="button" id="setting-font-down" title="Smaller font">A−</button>
-          <button type="button" id="setting-font-up" title="Larger font">A+</button>
-          <button type="button" id="setting-zoom-reset">Reset scale</button>
-          <button type="button" id="setting-display-reset" class="primary">Reset size</button>
-        </div>
-        <p class="path-note">Scale changes only editor text — not trays or the top bar. Ctrl+= / Ctrl+- · Ctrl+0 resets.</p>
-        <h4 class="settings-subheading">Panel content size</h4>
-        <label class="settings-row">Explorer <input id="scale-files" type="range" min="80" max="140" step="10" value="100"><output id="scale-files-out">100%</output></label>
-        <label class="settings-row">Outline <input id="scale-outline" type="range" min="80" max="140" step="10" value="100"><output id="scale-outline-out">100%</output></label>
-        <label class="settings-row">Output <input id="scale-console" type="range" min="80" max="140" step="10" value="100"><output id="scale-console-out">100%</output></label>
-        <label class="settings-row">Assist <input id="scale-assist" type="range" min="80" max="140" step="10" value="100"><output id="scale-assist-out">100%</output></label>
-        <button type="button" id="scale-panels-reset">Reset panel sizes</button>
-        <label class="settings-check"><input id="setting-tray-outlines" type="checkbox" checked> Outlined file tiles</label>
-        <p class="path-note">Borders around Explorer rows.</p>
-      </div>
-    </section>
-    <section class="menu-panel-section" aria-label="Editor">
-      <h3 class="menu-panel-label">Editor</h3>
-      <label class="settings-row settings-stack">Editor font
-        <select id="setting-font-family">
-          <option value="jetbrains">JetBrains Mono</option>
-          <option value="fira">Fira Code</option>
-          <option value="source">Source Code Pro</option>
-          <option value="plex">IBM Plex Mono</option>
-          <option value="roboto">Roboto Mono</option>
-          <option value="space">Space Mono</option>
-          <option value="inconsolata">Inconsolata</option>
-          <option value="ubuntu">Ubuntu Mono</option>
-          <option value="cousine">Cousine</option>
-          <option value="sharetech">Share Tech Mono</option>
-          <option value="vt323">VT323 (retro)</option>
-          <option value="cascadia">Cascadia Code</option>
-          <option value="aptos">Aptos Mono</option>
-          <option value="lucida">Lucida Console</option>
-          <option value="consolas">Consolas / Menlo</option>
-          <option value="system">System mono</option>
-        </select>
-      </label>
-      <label class="settings-check"><input id="setting-ligatures" type="checkbox" checked> Font ligatures</label>
-      <label class="settings-row settings-stack">Indentation
-        <select id="setting-indent-size">
-          <option value="2">2 spaces</option>
-          <option value="4" selected>4 spaces</option>
-          <option value="8">8 spaces</option>
-        </select>
-      </label>
-      <label class="settings-check"><input id="setting-indent-tabs" type="checkbox"> Indent with tabs</label>
-      <label class="settings-check"><input id="setting-line-wrap" type="checkbox"> Line wrap</label>
-      <label class="settings-check"><input id="setting-line-numbers" type="checkbox" checked> Show line numbers</label>
-      <h4 class="settings-subheading">Code minimap</h4>
-      <label class="settings-check"><input id="setting-minimap" type="checkbox"> Show Minimap</label>
-      <label class="settings-row">Width <select id="setting-minimap-width"><option value="64">Compact · 64 px</option><option value="96">Normal · 96 px</option><option value="128">Wide · 128 px</option></select></label>
-      <label class="settings-row">Position <select id="setting-minimap-side"><option value="right">Right</option><option value="left">Left</option></select></label>
-      <label class="settings-check"><input id="setting-minimap-syntax" type="checkbox" checked> Syntax colors</label>
-      <label class="settings-check"><input id="setting-minimap-markers" type="checkbox" checked> Error and warning markers</label>
-      <p class="path-note">Click the overview to jump, or drag its viewport. Search matches appear alongside the code.</p>
-    </section>
-    <section class="menu-panel-section" aria-label="Share">
-      <h3 class="menu-panel-label">Share</h3>
-      <label class="settings-check"><input id="setting-share-positions" type="checkbox" checked> Show team member positions</label>
-    </section>
-    <section class="menu-panel-section" aria-label="Save">
-      <h3 class="menu-panel-label">Save</h3>
-      <label class="settings-check"><input id="setting-autosave" type="checkbox" checked> Autosave as you type</label>
-      <label class="settings-row settings-stack">Autosave delay
-        <select id="setting-autosave-delay">
-          <option value="300">Fast (0.3s)</option>
-          <option value="800" selected>Normal (0.8s)</option>
-          <option value="1500">Relaxed (1.5s)</option>
-        </select>
-      </label>
-      <label class="settings-check"><input id="setting-format-save" type="checkbox"> Format on save (Beautify)</label>
-      <p class="path-note">With autosave off, use Ctrl+S. Ctrl+S always saves immediately.</p>
-    </section>
-    <section class="menu-panel-section" aria-label="Updates">
-      <h3 class="menu-panel-label">Updates</h3>
-      <label class="settings-row settings-stack">Update feed URL
-        <input id="setting-update-feed" type="url" spellcheck="false" placeholder="https://…/update.json">
-      </label>
-      <div class="menu-panel-grid menu-panel-grid-one">
-        <button type="button" id="setting-check-updates">Check for updates</button>
-      </div>
-      <p id="setting-update-status" class="path-note"></p>
-    </section>
   </div>
   <aside id="scratch-pad" class="scratch-pad" hidden>
     <div class="scratch-head" id="scratch-drag" title="Drag to move">
@@ -603,56 +673,48 @@
   </div>
   <div id="menu-help" class="popover menu-panel" hidden>
     <div class="menu-panel-head">
-      <strong>Keyboard shortcuts</strong>
-      <p class="path-note">On Mac, use ⌘ instead of Ctrl.</p>
+      <strong>Keyboard shortcuts (2-key max)</strong>
+      <p class="path-note">Customize any shortcut in Settings → Keyboard Shortcuts.</p>
     </div>
+    <section class="menu-panel-section" aria-label="Workspace">
+      <h3 class="menu-panel-label">Workspace &amp; Panels</h3>
+      <div class="menu-panel-grid help-grid">
+        <div class="help-tile"><span>Command Palette</span><kbd>Ctrl+K</kbd></div>
+        <div class="help-tile"><span>Quick File Open</span><kbd>Ctrl+P</kbd></div>
+        <div class="help-tile"><span>Toggle Sidebar</span><kbd>Ctrl+E</kbd></div>
+        <div class="help-tile"><span>Toggle Terminal</span><kbd>Ctrl+J</kbd></div>
+        <div class="help-tile"><span>Split Editor</span><kbd>Ctrl+\</kbd></div>
+        <div class="help-tile"><span>Focus Mode</span><kbd>Alt+Z</kbd></div>
+        <div class="help-tile"><span>Settings</span><kbd>Ctrl+,</kbd></div>
+        <div class="help-tile"><span>Project Search</span><kbd>Alt+2</kbd></div>
+      </div>
+    </section>
     <section class="menu-panel-section" aria-label="Run">
-      <h3 class="menu-panel-label">Run</h3>
+      <h3 class="menu-panel-label">Run &amp; Debug</h3>
       <div class="menu-panel-grid help-grid">
-        <div class="help-tile"><span>Run</span><kbd>Ctrl+Enter</kbd></div>
-        <div class="help-tile"><span>Debug</span><kbd>F5</kbd></div>
-        <div class="help-tile"><span>Run scratch</span><kbd>Ctrl+Enter</kbd></div>
-        <div class="help-tile"><span>Compile check</span><kbd>footer</kbd></div>
+        <div class="help-tile"><span>Run Project / Continue</span><kbd>F5</kbd></div>
+        <div class="help-tile"><span>Stop Process</span><kbd>F6</kbd></div>
+        <div class="help-tile"><span>Start Debugger</span><kbd>F9</kbd></div>
+        <div class="help-tile"><span>Toggle Breakpoint</span><kbd>Ctrl+B</kbd></div>
+        <div class="help-tile"><span>Step Over / Into</span><kbd>F10 / F11</kbd></div>
       </div>
     </section>
-    <section class="menu-panel-section" aria-label="Navigate">
-      <h3 class="menu-panel-label">Navigate</h3>
+    <section class="menu-panel-section" aria-label="Code">
+      <h3 class="menu-panel-label">Code Intelligence</h3>
       <div class="menu-panel-grid help-grid">
-        <div class="help-tile"><span>Go to definition</span><kbd>F12</kbd></div>
-        <div class="help-tile"><span>Find usages</span><kbd>Shift+F12</kbd></div>
-        <div class="help-tile"><span>Matching brace</span><kbd>Ctrl+M</kbd></div>
-        <div class="help-tile"><span>Project search</span><kbd>Ctrl+Shift+F</kbd></div>
-        <div class="help-tile"><span>Open file / class</span><kbd>Ctrl+P</kbd></div>
-        <div class="help-tile"><span>Files tray</span><kbd>Ctrl+B</kbd></div>
-      </div>
-    </section>
-    <section class="menu-panel-section" aria-label="Edit">
-      <h3 class="menu-panel-label">Edit</h3>
-      <div class="menu-panel-grid help-grid">
+        <div class="help-tile"><span>Quick Fix</span><kbd>Ctrl+.</kbd></div>
+        <div class="help-tile"><span>Quick Fix All</span><kbd>Alt+.</kbd></div>
+        <div class="help-tile"><span>Smart Explain</span><kbd>Alt+E</kbd></div>
+        <div class="help-tile"><span>Autocomplete</span><kbd>Ctrl+Space</kbd></div>
+        <div class="help-tile"><span>Go to Definition</span><kbd>F12</kbd></div>
+        <div class="help-tile"><span>Find References</span><kbd>Alt+R</kbd></div>
         <div class="help-tile"><span>Rename</span><kbd>F2</kbd></div>
-        <div class="help-tile"><span>Extract method</span><kbd>Ctrl+Alt+M</kbd></div>
-        <div class="help-tile"><span>Introduce variable</span><kbd>Ctrl+Alt+V</kbd></div>
-        <div class="help-tile"><span>Beautify</span><kbd>Shift+Alt+F</kbd></div>
-        <div class="help-tile"><span>Complete</span><kbd>Ctrl+Space</kbd></div>
-        <div class="help-tile"><span>Comment</span><kbd>Ctrl+/</kbd></div>
-        <div class="help-tile"><span>Find</span><kbd>Ctrl+F</kbd></div>
-        <div class="help-tile"><span>Replace</span><kbd>Ctrl+H</kbd></div>
-        <div class="help-tile"><span>Undo / Redo</span><kbd>Ctrl+Z / Y</kbd></div>
-        <div class="help-tile"><span>Save</span><kbd>Ctrl+S</kbd></div>
-        <div class="help-tile"><span>Javadoc stub</span><kbd>/**</kbd></div>
-        <div class="help-tile"><span>Editor scale</span><kbd>Ctrl+= / -</kbd></div>
+        <div class="help-tile"><span>Beautify / Format</span><kbd>Alt+F</kbd></div>
+        <div class="help-tile"><span>Organize Imports</span><kbd>Alt+I</kbd></div>
+        <div class="help-tile"><span>Save / Save All</span><kbd>Ctrl+S / Alt+S</kbd></div>
       </div>
     </section>
-    <section class="menu-panel-section" aria-label="View">
-      <h3 class="menu-panel-label">View</h3>
-      <div class="menu-panel-grid help-grid">
-        <div class="help-tile"><span>Split / unsplit</span><kbd>Ctrl+\</kbd></div>
-        <div class="help-tile"><span>Scratch pad</span><kbd>Space+.</kbd></div>
-        <div class="help-tile"><span>Themes</span><kbd>Desk · ← →</kbd></div>
-        <div class="help-tile"><span>Breakpoints</span><kbd>gutter click</kbd></div>
-      </div>
-    </section>
-    <p class="path-note menu-panel-foot">Live compile status is in the footer. Esc closes overlays.</p>
+    <p class="path-note menu-panel-foot">All default shortcuts use at most 2 keys.</p>
   </div>
   <div id="search-panel" class="search-panel" hidden>
     <div class="search-card">
@@ -678,19 +740,11 @@
     </div>
     <div class="drawer-body">
       <section id="gh-signed-out">
-        <p class="gh-lead">Connect once to list repos, clone, and push this project.</p>
+        <p class="gh-lead">Sign in with your GitHub account to browse repositories, clone projects, and push updates.</p>
         <div class="gh-connect">
-          <button type="button" id="gh-create-token" class="gh-btn primary">Create a GitHub token</button>
-          <p class="gh-hint">Opens GitHub with repo access checked. Generate a classic token, then paste it here.</p>
-          <label class="gh-field">Token
-            <input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…">
-          </label>
-          <button type="button" id="gh-save" class="gh-btn primary">Connect</button>
+          <button type="button" id="gh-oauth" class="gh-btn primary">Sign in with GitHub</button>
+          <p class="gh-hint">Opens GitHub in your browser to authorize Lark — no manual token setup required.</p>
           <p id="gh-wait" class="gh-wait"></p>
-          <details class="gh-alt">
-            <summary>Prefer browser sign-in?</summary>
-            <button type="button" id="gh-oauth" class="gh-btn">Sign in with browser</button>
-          </details>
         </div>
       </section>
       <section id="gh-signed-in" hidden>
@@ -737,6 +791,14 @@
     <button type="button" id="bookmark-context-move" role="menuitem">Move bookmark</button>
     <button type="button" id="bookmark-context-remove" role="menuitem">Remove bookmark</button>
   </div>
+  <div id="tab-context" class="editor-context" hidden role="menu">
+    <button type="button" data-tab-act="close" role="menuitem">Close</button>
+    <button type="button" data-tab-act="close-others" role="menuitem">Close others</button>
+    <button type="button" data-tab-act="close-saved" role="menuitem">Close saved</button>
+    <button type="button" data-tab-act="copy-path" role="menuitem">Copy path</button>
+    <button type="button" data-tab-act="reveal" role="menuitem">Reveal in Explorer</button>
+    <button type="button" data-tab-act="split" role="menuitem">Open in split</button>
+  </div>
 
   <div id="modal" hidden>
     <form id="modal-form">
@@ -750,9 +812,32 @@
     </form>
   </div>
 
+  <div id="sb-modal" class="sb-modal" hidden>
+    <div class="sb-modal-card" role="dialog" aria-modal="true" aria-labelledby="sb-modal-title">
+      <div class="sb-modal-head">
+        <div>
+          <strong id="sb-modal-title">Lark Build</strong>
+          <p id="sb-modal-sub" class="path-note"></p>
+        </div>
+        <button type="button" id="sb-modal-close" aria-label="Close">×</button>
+      </div>
+      <div id="sb-modal-body" class="sb-modal-body"></div>
+      <div class="sb-modal-actions">
+        <button type="button" id="sb-modal-secondary" hidden>Copy report</button>
+        <button type="button" id="sb-modal-primary" class="primary" hidden>Run action</button>
+        <button type="button" id="sb-modal-done">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div id="palette" hidden>
     <div class="palette-card">
-      <input id="palette-input" type="text" placeholder="Open a file or class…" spellcheck="false" autocomplete="off">
+      <div class="palette-head">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="10.4" y1="10.4" x2="13.5" y2="13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <input id="palette-input" type="text" placeholder="Search commands…" spellcheck="false" autocomplete="off">
+        <span class="palette-esc-pill">Esc</span>
+      </div>
+      <div id="palette-section" class="palette-section-title" hidden></div>
       <div id="palette-list"></div>
     </div>
   </div>
@@ -773,6 +858,7 @@
   <script src="vendor/codemirror/addon/search/search.min.js"></script>
   <script src="vendor/codemirror/addon/hint/show-hint.min.js"></script>
   <script src="vendor/fengari/fengari-web.js"></script>
+  <script src="js/net.js?v=__LARK_V__"></script>
   <script src="js/java-lua-mode.js?v=__LARK_V__"></script>
   <script src="js/shell-guard.js?v=__LARK_V__"></script>
   <script src="js/java.js?v=__LARK_V__"></script>
@@ -783,9 +869,16 @@
   <script src="js/local-files.js?v=__LARK_V__"></script>
   <script src="js/lark-search.js?v=__LARK_V__"></script>
   <script src="js/bookmark-anchor.js?v=__LARK_V__"></script>
+  <script src="js/intel-client.js?v=__LARK_V__"></script>
+  <script src="js/quickfix-ui.js?v=__LARK_V__"></script>
+  <script src="js/chromatic-editor.js?v=__LARK_V__"></script>
+  <script src="js/commands.js?v=__LARK_V__"></script>
+  <script src="js/settings-view.js?v=__LARK_V__"></script>
+  <script src="js/workspace-v2.js?v=__LARK_V__"></script>
   <script src="js/app.js?v=__LARK_V__"></script>
   <script src="js/share-document.js?v=__LARK_V__"></script>
   <script src="js/share-birds.js?v=__LARK_V__"></script>
+  <script src="js/account.js?v=__LARK_V__"></script>
   <script src="js/share-editor.js?v=__LARK_V__"></script>
   <script src="js/share.js?v=__LARK_V__"></script>
 </body>

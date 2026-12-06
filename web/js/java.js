@@ -1025,11 +1025,15 @@
 
   /** True when the Problems panel should offer a Quick fix button. */
   function isQuickFixable(problem) {
+    if (problem && typeof problem.actionCount === "number") {
+      return problem.actionCount > 0;
+    }
     const code = inferQuickFixCode(problem);
     return !!code && [
       "missing-override", "string-eq", "empty-control",
       "missing-accessors", "missing-getter", "add-import", "add-semicolon",
-      "missing-return", "add-throws", "make-static", "add-cast"
+      "missing-return", "add-throws", "make-static", "add-cast",
+      "unused-import", "duplicate-import", "redundant-cast"
     ].indexOf(code) >= 0;
   }
 

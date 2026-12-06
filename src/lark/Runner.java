@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -42,10 +43,22 @@ public final class Runner {
     private final ConcurrentHashMap<String, Object> locks = new ConcurrentHashMap<>();
 
     public String start(Path project, String mainClass, String args, String stdin) {
-        return start(project, mainClass, args, stdin, false);
+        return start(project, mainClass, args, stdin, false, null, "smartbuild", false, false, false);
+    }
+
+    public String start(Path project, String mainClass, String args, String stdin,
+                        Map<String, String> overlays, String mode,
+                        boolean clean, boolean compileOnly, boolean useLastGood) {
+        return start(project, mainClass, args, stdin, false, overlays, mode, clean, compileOnly, useLastGood);
     }
 
     private String start(Path project, String mainClass, String args, String stdin, boolean cleanup) {
+        return start(project, mainClass, args, stdin, cleanup, null, "smartbuild", false, false, false);
+    }
+
+    private String start(Path project, String mainClass, String args, String stdin, boolean cleanup,
+                         Map<String, String> overlays, String mode,
+                         boolean clean, boolean compileOnly, boolean useLastGood) {
         String id = UUID.randomUUID().toString();
         Job job = new Job(id);
         jobs.put(id, job);
@@ -58,6 +71,7 @@ public final class Runner {
             }
         }
         job.projectKey = key;
+        final String requestedMode = SmartBuild.normalizeMode(mode);
         pool.submit(() -> {
             try {
                 synchronized (locks.computeIfAbsent(key, k -> new Object())) {
@@ -67,9 +81,10 @@ public final class Runner {
                         return;
                     }
                     execute(project, mainClass == null ? "" : mainClass, args == null ? "" : args,
-                            stdin == null ? "" : stdin, job);
+                            stdin == null ? "" : stdin, job, cleanup, overlays, requestedMode, clean, compileOnly, useLastGood);
                 }
             } catch (Exception e) {
+                job.category = "LARK_INTERNAL_ERROR";
                 job.append((e.getMessage() == null ? "The run failed." : e.getMessage()) + "\n");
                 job.finish(1);
             } finally {
@@ -136,7 +151,157 @@ public final class Runner {
         jobs.entrySet().removeIf(entry -> entry.getValue().done && now - entry.getValue().finishedAt > 60_000);
     }
 
-    private void execute(Path project, String mainClass, String args, String stdin, Job job) throws IOException, InterruptedException {
+    private void execute(Path project, String mainClass, String args, String stdin, Job job,
+                         boolean isScratch, Map<String, String> overlays, String mode,
+                         boolean clean, boolean compileOnly, boolean useLastGood) throws IOException, InterruptedException {
+        if (isScratch) {
+            executeLegacyDirect(project, mainClass, args, stdin, job);
+            return;
+        }
+        if (useLastGood) {
+            executeLastGoodSnapshot(project, mainClass, args, stdin, job);
+            return;
+        }
+
+        job.phase = "compile";
+        job.mode = mode;
+        SmartBuild.BuildOutcome build = SmartBuild.build(
+                project, overlays, mode, "compile", mainClass, null,
+                clean, false, false, false, 45);
+        job.engine = build.engine;
+        job.category = build.category;
+        job.cacheHit = build.cacheHit;
+        job.notices = build.notices;
+        job.sourceMap = build.sourceMap;
+        job.setProblems(SmartBuild.toRunnerProblems(build.diagnostics));
+        job.lastGood = SmartBuild.lastGoodStatus(project);
+
+        if (job.cancelled) {
+            job.category = "BUILD_CANCELLED";
+            job.append("Stopped.\n");
+            job.finish(-1);
+            return;
+        }
+
+        if (!build.compilerOutput.isBlank()) {
+            job.append(build.compilerOutput);
+            if (!build.compilerOutput.endsWith("\n")) job.append("\n");
+        }
+        for (int i = 0; i < build.notices.size(); i++) {
+            if (build.notices.get(i) instanceof Json.Obj n) {
+                job.append("[SmartBuild notice] " + n.str("message", "") + "\n");
+            }
+        }
+
+        if (!build.ok) {
+            if (build.compilerOutput.isBlank() && !build.summary.isBlank()) {
+                job.append(build.summary + "\n");
+            }
+            if (!"CODE_ERROR".equals(build.category)) {
+                job.append("\n— build failed [" + build.category + "] (run Project → Lark Verify for details)\n");
+            } else {
+                job.append("\n— compile failed\n");
+            }
+            job.finish(build.exitCode == 0 ? 1 : build.exitCode);
+            return;
+        }
+
+        if (build.cacheHit) {
+            job.append("> SmartBuild [" + build.mode + "] cached build ready (" + build.engine + ")\n");
+        } else {
+            job.append("> SmartBuild [" + build.mode + "] " + build.summary + "\n");
+        }
+
+        if (compileOnly) {
+            job.append("\n— build succeeded\n");
+            job.finish(0);
+            return;
+        }
+
+        String resolvedMain = !build.selectedMain.isBlank() ? build.selectedMain : mainClass;
+        if (resolvedMain == null || resolvedMain.isBlank()) {
+            job.category = "PROJECT_CONFIGURATION_ERROR";
+            job.append("No main method found. Add public static void main, or pick a class in the Run selector.\n");
+            job.finish(1);
+            return;
+        }
+
+        String sep = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win") ? ";" : ":";
+        String cp = build.classesDir;
+        if (build.classpath != null && !build.classpath.isBlank()) {
+            cp = cp + sep + build.classpath;
+        }
+        String javaExe = build.javaPath != null && !build.javaPath.isBlank()
+                ? build.javaPath
+                : tool("java").toString();
+
+        List<String> run = new ArrayList<>();
+        run.add(javaExe);
+        // Keep emoji and other Unicode readable on Windows and Linux.
+        run.add("-Dfile.encoding=UTF-8");
+        run.add("-Dstdout.encoding=UTF-8");
+        run.add("-Dstderr.encoding=UTF-8");
+        run.add("-Dstdin.encoding=UTF-8");
+        run.add("-Dsun.stdout.encoding=UTF-8");
+        run.add("-Dsun.stderr.encoding=UTF-8");
+        run.add("-cp");
+        run.add(cp);
+        run.add(resolvedMain);
+        run.addAll(splitArgs(args));
+        job.phase = "run";
+        job.append("\n" + format(run) + "\n");
+        if (stdin == null || stdin.isBlank()) {
+            job.append("(Type under Output if the program asks a question.)\n");
+        }
+        int exit = executeProcess(run, project, stdin, 0, job, null, null, true);
+        if (!job.cancelled) job.append("\n— exited " + exit + "\n");
+        job.finish(exit);
+    }
+
+    private void executeLastGoodSnapshot(Path project, String mainClass, String args, String stdin, Job job)
+            throws IOException, InterruptedException {
+        Json.Obj lastGood = SmartBuild.lastGoodStatus(project);
+        job.lastGood = lastGood;
+        if (!lastGood.bool("available")) {
+            job.category = "PROJECT_CONFIGURATION_ERROR";
+            job.append("No previous successful SmartBuild snapshot exists for this project yet.\n");
+            job.finish(1);
+            return;
+        }
+        String classesDir = lastGood.str("classesDir", "");
+        String resolvedMain = (mainClass != null && !mainClass.isBlank())
+                ? mainClass
+                : lastGood.str("mainClass", "");
+        if (classesDir.isBlank() || resolvedMain.isBlank() || !Files.isDirectory(Path.of(classesDir))) {
+            job.category = "PROJECT_CONFIGURATION_ERROR";
+            job.append("Saved last-known-good build files are incomplete or missing main class.\n");
+            job.finish(1);
+            return;
+        }
+        String sep = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win") ? ";" : ":";
+        String extraCp = lastGood.str("classpath", "");
+        String cp = extraCp.isBlank() ? classesDir : classesDir + sep + extraCp;
+        List<String> run = new ArrayList<>();
+        run.add(tool("java").toString());
+        run.add("-Dfile.encoding=UTF-8");
+        run.add("-Dstdout.encoding=UTF-8");
+        run.add("-Dstderr.encoding=UTF-8");
+        run.add("-Dstdin.encoding=UTF-8");
+        run.add("-Dsun.stdout.encoding=UTF-8");
+        run.add("-Dsun.stderr.encoding=UTF-8");
+        run.add("-cp");
+        run.add(cp);
+        run.add(resolvedMain);
+        run.addAll(splitArgs(args));
+        job.phase = "run";
+        job.append("⚠ Running LAST SUCCESSFUL BUILD (manual user request — current source failed to compile).\n");
+        job.append(format(run) + "\n");
+        int exit = executeProcess(run, project, stdin, 0, job, null, null, true);
+        if (!job.cancelled) job.append("\n— exited " + exit + "\n");
+        job.finish(exit);
+    }
+
+    private void executeLegacyDirect(Path project, String mainClass, String args, String stdin, Job job) throws IOException, InterruptedException {
         List<Path> sources = javaFiles(project);
         if (sources.isEmpty()) {
             job.append("This project has no .java files yet.\n");
@@ -451,8 +616,15 @@ public final class Runner {
             String severity,
             String message,
             String plain,
-            String hint
+            String hint,
+            String category,
+            String stage,
+            boolean mapped
     ) {
+        public Problem(String file, int line, int column, String severity, String message, String plain, String hint) {
+            this(file, line, column, severity, message, plain, hint, "CODE_ERROR", "compiler", false);
+        }
+
         Json.Obj toJson() {
             return new Json.Obj()
                     .put("file", file)
@@ -461,7 +633,10 @@ public final class Runner {
                     .put("severity", severity)
                     .put("message", message)
                     .put("plain", plain == null ? "" : plain)
-                    .put("hint", hint == null ? "" : hint);
+                    .put("hint", hint == null ? "" : hint)
+                    .put("category", category == null ? "CODE_ERROR" : category)
+                    .put("stage", stage == null ? "compiler" : stage)
+                    .put("mapped", mapped);
         }
     }
 
@@ -469,6 +644,10 @@ public final class Runner {
         final String id;
         final StringBuilder out = new StringBuilder();
         volatile String phase = "start";
+        volatile String engine = "smartbuild";
+        volatile String mode = "smartbuild";
+        volatile String category = "NONE";
+        volatile boolean cacheHit;
         volatile boolean done;
         volatile boolean cancelled;
         volatile int exitCode;
@@ -477,6 +656,9 @@ public final class Runner {
         volatile String projectKey = "";
         private OutputStream stdin;
         List<Problem> problems = List.of();
+        Json.Arr notices = new Json.Arr();
+        Json.Obj sourceMap = new Json.Obj();
+        Json.Obj lastGood = new Json.Obj().put("available", false);
 
         Job(String id) {
             this.id = id;
@@ -551,10 +733,16 @@ public final class Runner {
                     .put("ok", true)
                     .put("id", id)
                     .put("phase", phase)
+                    .put("engine", engine)
+                    .put("mode", mode)
+                    .put("category", category)
+                    .put("cacheHit", cacheHit)
                     .put("output", out.toString())
                     .put("done", done)
                     .put("acceptsInput", acceptsInput)
-                    .put("problems", problemsJson);
+                    .put("problems", problemsJson)
+                    .put("notices", notices == null ? new Json.Arr() : notices)
+                    .put("lastGood", lastGood == null ? new Json.Obj().put("available", false) : lastGood);
             if (done) obj.put("exit", exitCode);
             return obj;
         }

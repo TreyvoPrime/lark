@@ -18,11 +18,27 @@ final class NativeTools {
             Path candidate = Path.of(override).toAbsolutePath().normalize();
             return Files.isRegularFile(candidate) ? candidate : null;
         }
-        Path install = Updates.installDir();
-        if (install == null) return null;
         boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
-        Path candidate = install.resolve("app").resolve(windows ? "lark-native.exe" : "lark-native");
-        return Files.isRegularFile(candidate) ? candidate : null;
+        String binName = windows ? "lark-native.exe" : "lark-native";
+        Path install = Updates.installDir();
+        if (install != null) {
+            Path candidate = install.resolve("app").resolve(binName);
+            if (Files.isRegularFile(candidate)) return candidate;
+        }
+        // Check adjacent dev/portable packaging locations when running directly from JAR or repo.
+        Path cwd = Path.of("").toAbsolutePath().normalize();
+        for (Path base : new Path[]{cwd, cwd.getParent()}) {
+            if (base == null) continue;
+            Path[] candidates = new Path[]{
+                base.resolve("app").resolve(binName),
+                base.resolve("native").resolve("lark-native").resolve("target").resolve("release").resolve(binName),
+                base.resolve("packaging").resolve("desktop").resolve("bin").resolve(binName)
+            };
+            for (Path candidate : candidates) {
+                if (Files.isRegularFile(candidate)) return candidate;
+            }
+        }
+        return null;
     }
 
     static boolean writeFile(Path path, String content) throws IOException {

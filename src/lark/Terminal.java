@@ -34,6 +34,10 @@ public final class Terminal {
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
 
     public Json.Obj start(Path cwd) {
+        return start(cwd, "auto");
+    }
+
+    public Json.Obj start(Path cwd, String preferredShell) {
         Path dir = cwd == null ? Path.of("").toAbsolutePath().normalize() : cwd.toAbsolutePath().normalize();
         if (!Files.isDirectory(dir)) {
             throw new RequestFail(400, "That folder does not exist for the terminal.");
@@ -41,7 +45,7 @@ public final class Terminal {
         prune();
         if (sessions.size() >= 12) throw new RequestFail(429, "Too many terminal sessions. Close an existing terminal first.");
         String id = UUID.randomUUID().toString();
-        Session session = new Session(id, dir);
+        Session session = new Session(id, dir, preferredShell);
         sessions.put(id, session);
         try {
             session.launch();
@@ -113,6 +117,7 @@ public final class Terminal {
         private long lastGitCheck;
         final Charset charset;
         final boolean windows;
+        final String preferredShell;
         volatile boolean nativeSession;
         final Object nativeLock = new Object();
         java.io.DataInputStream nativeIn;
@@ -121,23 +126,70 @@ public final class Terminal {
         volatile String nativeText = "";
 
         Session(String id, Path cwd) {
+            this(id, cwd, "auto");
+        }
+
+        Session(String id, Path cwd, String preferredShell) {
             this.id = id;
             this.cwd = cwd;
             this.charset = Charset.defaultCharset();
             this.windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+            this.preferredShell = preferredShell == null ? "auto" : preferredShell.trim().toLowerCase(Locale.ROOT);
+        }
+
+        private ProcessBuilder buildShellCommand() {
+            if (windows) {
+                if ("powershell".equals(preferredShell)) {
+                    return new ProcessBuilder("powershell.exe", "-NoLogo", "-NoExit");
+                }
+                if ("pwsh".equals(preferredShell)) {
+                    String pathEnv = System.getenv("PATH");
+                    if (findExecutable(pathEnv, "pwsh.exe")) {
+                        return new ProcessBuilder("pwsh.exe", "-NoLogo", "-NoExit");
+                    }
+                    return new ProcessBuilder("powershell.exe", "-NoLogo", "-NoExit");
+                }
+                if ("bash".equals(preferredShell)) {
+                    String pathEnv = System.getenv("PATH");
+                    if (findExecutable(pathEnv, "bash.exe")) {
+                        return new ProcessBuilder("bash.exe");
+                    }
+                    Path gitBash = Path.of("C:\\Program Files\\Git\\bin\\bash.exe");
+                    if (Files.isRegularFile(gitBash)) {
+                        return new ProcessBuilder(gitBash.toString());
+                    }
+                }
+                return new ProcessBuilder("cmd.exe", "/Q", "/K", "prompt $P$G");
+            }
+            if ("bash".equals(preferredShell) && Files.isExecutable(Path.of("/bin/bash"))) {
+                return new ProcessBuilder("/bin/bash");
+            }
+            if ("sh".equals(preferredShell) && Files.isExecutable(Path.of("/bin/sh"))) {
+                return new ProcessBuilder("/bin/sh");
+            }
+            if ("pwsh".equals(preferredShell) && findExecutable(System.getenv("PATH"), "pwsh")) {
+                return new ProcessBuilder("pwsh", "-NoLogo");
+            }
+            String shell = System.getenv("SHELL");
+            if (shell == null || shell.isBlank()) shell = "/bin/bash";
+            if (!Files.isExecutable(Path.of(shell))) shell = "/bin/sh";
+            return new ProcessBuilder(shell);
+        }
+
+        private static boolean findExecutable(String pathEnv, String exeName) {
+            if (pathEnv == null || pathEnv.isBlank()) return false;
+            for (String dir : pathEnv.split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
+                if (dir.isBlank()) continue;
+                try {
+                    Path candidate = Path.of(dir, exeName);
+                    if (Files.isRegularFile(candidate)) return true;
+                } catch (RuntimeException ignored) {}
+            }
+            return false;
         }
 
         void launch() throws IOException {
-            ProcessBuilder pb;
-            if (windows) {
-                pb = new ProcessBuilder("cmd.exe", "/Q", "/K", "prompt $P$G");
-            } else {
-                String shell = System.getenv("SHELL");
-                if (shell == null || shell.isBlank()) shell = "/bin/bash";
-                if (!Files.isExecutable(Path.of(shell))) shell = "/bin/sh";
-                // Non-interactive keeps piped stdin quiet (no job-control noise).
-                pb = new ProcessBuilder(shell);
-            }
+            ProcessBuilder pb = buildShellCommand();
             ProcessBuilder fallback = pb;
             Path helper = NativeTools.find();
             if (helper != null) {

@@ -1,0 +1,290 @@
+/* Lark Account & Friends — Theme-aware, compact, unobtrusive styles */
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.account-btn:hover,
+.account-btn[aria-expanded="true"] {
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  border-color: var(--border);
+}
+.account-btn-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+.account-btn-avatar svg {
+  width: 18px;
+  height: 18px;
+}
+
+.account-popover {
+  position: fixed;
+  top: 44px;
+  right: 14px;
+  width: 284px;
+  z-index: 1200;
+  background: var(--surface, #161b22);
+  color: var(--text, #e6edf3);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  padding: 12px;
+  font-size: 13px;
+}
+.account-popover[hidden] {
+  display: none;
+}
+.account-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.account-pop-title {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.account-pop-sub {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.account-pop-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.account-pop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.account-pop-actions button,
+.account-pop-row-btns button {
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.account-pop-actions button:hover {
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+}
+.account-pop-row-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.account-pop-row-btns button {
+  flex: 1;
+  text-align: center;
+  border-color: var(--border);
+}
+.account-pop-row-btns button.primary {
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  border-color: transparent;
+}
+
+.account-dialog {
+  width: min(440px, 92vw);
+  background: var(--surface, #161b22);
+  color: var(--text, #e6edf3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+.account-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+.account-dialog h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.account-dialog p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.account-field input,
+.account-field select {
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg, #0d1117);
+  color: var(--text);
+  font: inherit;
+}
+.account-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.account-dialog-actions button,
+.account-choice-btn {
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.account-dialog-actions button.primary {
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  border-color: transparent;
+}
+.account-error {
+  color: var(--danger, #f85149);
+  font-size: 12px;
+  min-height: 16px;
+  margin: 4px 0 0;
+}
+.account-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.account-choice-btn {
+  text-align: left;
+  padding: 10px 12px;
+}
+.account-choice-btn strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.account-choice-btn span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.account-choice-btn:hover {
+  border-color: var(--accent);
+}
+
+.account-toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 34px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 310px;
+}
+.account-toast {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  font-size: 12.5px;
+}
+.account-toast-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.account-toast-actions button {
+  padding: 4px 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.account-toast-actions button.primary {
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  border-color: transparent;
+}
+
+/* Share Friends Tab */
+.share-friends-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.share-friend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.share-friend-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.share-friend-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.share-friend-names strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.share-friend-names span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.share-presence-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  background: var(--muted);
+}
+.share-presence-dot.online { background: #3fb950; }
+.share-presence-dot.away { background: #d29922; }
+.share-presence-dot.dnd { background: #f85149; }
+.share-presence-dot.offline,
+.share-presence-dot.unavailable { background: var(--muted); opacity: 0.6; }

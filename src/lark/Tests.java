@@ -107,45 +107,36 @@ public final class Tests {
 
     private void runTests(Path project, String className, String methodName, Job job) throws Exception {
         Path junit = ensureJunit(job);
-        List<Path> sources = javaFiles(project);
-        if (sources.isEmpty()) {
-            job.append("No .java files.\n");
-            job.finish(1);
-            return;
-        }
-        Path out = project.resolve(".lark-out");
-        if (Files.exists(out)) Projects.deleteTree(out);
-        Files.createDirectories(out);
-
-        List<String> compile = new ArrayList<>();
-        compile.add(tool("javac").toString());
-        compile.add("--release");
-        compile.add("17");
-        compile.add("-encoding");
-        compile.add("UTF-8");
-        compile.add("-cp");
-        compile.add(junit.toString());
-        compile.add("-d");
-        compile.add(".lark-out");
-        for (Path source : sources) {
-            compile.add(project.relativize(source).toString().replace('\\', '/'));
-        }
         job.phase = "compile";
-        job.append(String.join(" ", compile) + "\n");
-        int compileExit = runProcess(compile, project, job, 60);
-        if (compileExit != 0) {
+        SmartBuild.BuildOutcome build = SmartBuild.build(
+                project, java.util.Map.of(), "smartbuild", "test", className, null,
+                false, false, false, true, 60);
+        if (!build.compilerOutput.isBlank()) job.append(build.compilerOutput + "\n");
+        if (!build.ok) {
+            if (build.compilerOutput.isBlank() && !build.summary.isBlank()) {
+                job.append(build.summary + "\n");
+            }
             job.append("\n— compile failed\n");
-            job.finish(compileExit);
+            job.finish(build.exitCode == 0 ? 1 : build.exitCode);
             return;
         }
+
+        String sep = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win") ? ";" : ":";
+        String cp = build.classesDir;
+        if (build.classpath != null && !build.classpath.isBlank()) {
+            cp = cp + sep + build.classpath;
+        }
+        String javaExe = build.javaPath != null && !build.javaPath.isBlank()
+                ? build.javaPath
+                : tool("java").toString();
 
         List<String> run = new ArrayList<>();
-        run.add(tool("java").toString());
+        run.add(javaExe);
         run.add("-jar");
         run.add(junit.toString());
         run.add("execute");
         run.add("--class-path");
-        run.add(".lark-out");
+        run.add(cp);
         run.add("--disable-banner");
         run.add("--details=tree");
         if (!className.isBlank() && !methodName.isBlank()) {

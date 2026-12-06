@@ -2,6 +2,12 @@ package lark;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import lark.intel.CodeActionEngine;
+import lark.intel.DiagnosticModel;
+import lark.intel.ImportFixProvider;
+import lark.intel.JavaEngine;
+import lark.intel.SemanticTokenProvider;
+import lark.intel.SmartExplain;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -16,7 +22,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Local-only HTTP server. The editor in the browser talks to this, and nowhere else. */
@@ -37,6 +46,7 @@ public final class Server {
     private final Terminal terminal;
     private final Recovery recovery;
     private final Share share;
+    private final Account account;
     private final ProjectWatchers projectWatchers = new ProjectWatchers();
     private static final class PushJob {
         final String id = java.util.UUID.randomUUID().toString();
@@ -84,6 +94,7 @@ public final class Server {
         this.terminal = terminal;
         this.recovery = new Recovery();
         this.share = new Share(projects, settings);
+        this.account = new Account(settings, this.share);
         this.settings = settings;
         this.webDir = webDir;
         this.lan = lan;
@@ -105,8 +116,8 @@ public final class Server {
         long deadline = System.currentTimeMillis() + (preferExact ? 15_000 : 0);
         while (http == null) {
             try {
-                http = HttpServer.create(new InetSocketAddress(bind, port), 0);
-                chosen = port;
+                http = HttpServer.create(new InetSocketAddress(bind, port), 128);
+                chosen = http.getAddress().getPort();
             } catch (IOException e) {
                 last = e;
                 if (System.currentTimeMillis() < deadline) {
@@ -124,8 +135,8 @@ public final class Server {
         if (http == null && !preferExact) {
             for (int candidate = port + 1; candidate < port + 20; candidate++) {
                 try {
-                    http = HttpServer.create(new InetSocketAddress(bind, candidate), 0);
-                    chosen = candidate;
+                    http = HttpServer.create(new InetSocketAddress(bind, candidate), 128);
+                    chosen = http.getAddress().getPort();
                     break;
                 } catch (IOException e) {
                     last = e;
@@ -136,11 +147,22 @@ public final class Server {
         Server server = new Server(http, chosen, projects, runner, new Debugger(), new Tests(), new Checker(), github,
                 new Updates(settings), new Terminal(), settings, findWeb(), lan);
         http.createContext("/", server::handle);
-        http.setExecutor(Executors.newFixedThreadPool(8, runnable -> {
-            Thread thread = new Thread(runnable, "lark-http");
-            thread.setDaemon(true);
-            return thread;
-        }));
+        AtomicInteger workerSeq = new AtomicInteger(1);
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                16,
+                96,
+                30L,
+                TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(512),
+                runnable -> {
+                    Thread thread = new Thread(runnable, "lark-http-" + workerSeq.getAndIncrement());
+                    thread.setDaemon(true);
+                    return thread;
+                },
+                new ThreadPoolExecutor.CallerRunsPolicy()
+        );
+        pool.allowCoreThreadTimeOut(true);
+        http.setExecutor(pool);
         http.start();
         Instance.writePort(chosen);
         return server;
@@ -153,8 +175,14 @@ public final class Server {
     public void stop() {
         projectWatchers.close();
         share.close();
+        account.close();
         try {
             terminal.shutdown();
+        } catch (Exception ignored) {
+            // Best-effort.
+        }
+        try {
+            RustBridge.get().close();
         } catch (Exception ignored) {
             // Best-effort.
         }
@@ -195,8 +223,11 @@ public final class Server {
                 staticFile(exchange, path);
             }
         } catch (RequestFail e) {
+            drainRequestBody(exchange);
             try {
-                sendJson(exchange, e.status, new Json.Obj().put("ok", false).put("error", e.getMessage()));
+                if (exchange.getResponseCode() < 0) {
+                    sendJson(exchange, e.status, new Json.Obj().put("ok", false).put("error", e.getMessage()));
+                }
             } catch (IOException ignored) {
                 // The browser went away.
             }
@@ -204,12 +235,22 @@ public final class Server {
             String message = e.getMessage() == null ? "" : e.getMessage();
             if (message.contains("Broken pipe") || message.contains("Connection reset")) return;
             e.printStackTrace(System.err);
-        } catch (Exception e) {
-            e.printStackTrace(System.err);
+        } catch (Throwable t) {
+            t.printStackTrace(System.err);
+            drainRequestBody(exchange);
             try {
-                sendJson(exchange, 500, new Json.Obj().put("ok", false).put("error", "Something went wrong inside Lark."));
-            } catch (IOException ignored) {
+                if (exchange.getResponseCode() < 0) {
+                    sendJson(exchange, 500, new Json.Obj().put("ok", false).put("error", "Something went wrong inside Lark."));
+                }
+            } catch (Throwable ignored) {
                 // Already failing.
+            }
+        } finally {
+            drainRequestBody(exchange);
+            try {
+                exchange.close();
+            } catch (Throwable ignored) {
+                // Best-effort socket cleanup.
             }
         }
     }
@@ -243,7 +284,32 @@ public final class Server {
                     .put("mobile", Mobile.isMobile())
                     .put("lan", lan)
                     .put("focus", focusSeq())
-                    .put("uiFresh", uiFresh()));
+                    .put("uiFresh", uiFresh())
+                    .put("rustBridge", RustBridge.get().statusJson()));
+            return;
+        }
+        if ("/api/workspace".equals(path)) {
+            if ("GET".equals(method)) {
+                sendJson(exchange, 200, RustBridge.get().workspaceGet(null));
+                return;
+            }
+            if ("PUT".equals(method)) {
+                Json.Obj body = body(exchange);
+                sendJson(exchange, 200, RustBridge.get().workspaceSet(null, body));
+                return;
+            }
+        }
+        if ("/api/commands/validate".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            sendJson(exchange, 200, RustBridge.get().validateKeybindings(body.arr("entries")));
+            return;
+        }
+        if ("/api/rust/status".equals(path) && "GET".equals(method)) {
+            sendJson(exchange, 200, new Json.Obj().put("ok", true).put("rustBridge", RustBridge.get().statusJson()));
+            return;
+        }
+        if ("/api/native/status".equals(path) && "GET".equals(method)) {
+            sendJson(exchange, 200, new Json.Obj().put("ok", true).put("rustBridge", RustBridge.get().statusJson()));
             return;
         }
         // UI poll: marks the editor as present and returns the current focus token.
@@ -287,6 +353,47 @@ public final class Server {
                     .put("urls", urls));
             return;
         }
+        if ("/api/settings/reset".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String scope = body.str("scope", "single");
+            String targetKey = body.str("target", "");
+            Json.Obj res = RustBridge.get().settingsReset(settings.filePath(), scope, targetKey);
+            settings.loadedEngine = res.str("engine", "rust");
+            if (res.obj("disk") != null) settings.applyJsonObj(res.obj("disk"), true);
+            if (res.obj("values") != null) settings.applyJsonObj(res.obj("values"), false);
+            settings.lastModifiedKeys = res.arr("modifiedKeys") != null ? res.arr("modifiedKeys") : new Json.Arr();
+            Json.Obj payload = settingsJson();
+            payload.put("resetCount", res.longVal("resetCount"));
+            sendJson(exchange, 200, payload);
+            return;
+        }
+        if ("/api/cache/clear".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String target = body.str("target", "all");
+            int cleared = 0;
+            if ("intel".equals(target) || "all".equals(target)) {
+                JavaEngine.get().restart();
+                cleared++;
+            }
+            if ("smartbuild".equals(target) || "all".equals(target)) {
+                for (Json.Obj p : projects.list()) {
+                    try {
+                        Path dir = projects.projectDir(p.str("id", ""));
+                        Path sbDir = dir.resolve(".lark-smartbuild");
+                        if (Files.isDirectory(sbDir)) {
+                            try (var walk = Files.walk(sbDir)) {
+                                walk.sorted(java.util.Comparator.reverseOrder()).forEach(pathItem -> {
+                                    try { Files.deleteIfExists(pathItem); } catch (IOException ignored) {}
+                                });
+                            }
+                            cleared++;
+                        }
+                    } catch (RuntimeException | IOException ignored) {}
+                }
+            }
+            sendJson(exchange, 200, new Json.Obj().put("ok", true).put("cleared", cleared));
+            return;
+        }
         if ("/api/settings".equals(path)) {
             if ("GET".equals(method)) {
                 sendJson(exchange, 200, settingsJson());
@@ -294,20 +401,85 @@ public final class Server {
             }
             if ("PUT".equals(method)) {
                 Json.Obj body = body(exchange);
+                if (body.has("restoreLastSession")) settings.restoreLastSession = body.bool("restoreLastSession");
                 if (body.has("theme")) {
-                    String theme = body.str("theme", "slate");
-                    if ("ink".equals(theme)) theme = "desk";
-                    if ("paper".equals(theme)) theme = "daylight";
-                    if ("tide".equals(theme)) theme = "moss";
-                    if ("copper".equals(theme)) theme = "ember";
-                    if ("chalk".equals(theme)) theme = "fog";
+                    String theme = Settings.migrateThemeId(body.str("theme", Settings.DEFAULT_THEME));
                     if (!Settings.THEMES.contains(theme)) throw new RequestFail(400, "Unknown theme.");
                     settings.theme = theme;
                 }
+                if (body.has("syntaxTheme")) {
+                    String syn = body.str("syntaxTheme", "match");
+                    if (!"match".equals(syn) && !Settings.CURATED_THEMES.contains(syn)) {
+                        syn = Settings.migrateThemeId(syn);
+                    }
+                    settings.syntaxTheme = syn;
+                }
+                if (body.has("accentColor")) {
+                    settings.accentColor = Settings.normalizeAccent(body.str("accentColor", "match"));
+                }
+                if (body.has("themeSync")) {
+                    settings.themeSync = "system".equals(body.str("themeSync", "manual")) ? "system" : "manual";
+                }
+                if (body.has("lightThemePref")) {
+                    String lp = Settings.migrateThemeId(body.str("lightThemePref", "lark-light"));
+                    settings.lightThemePref = Settings.CURATED_THEMES.contains(lp) ? lp : "lark-light";
+                }
+                if (body.has("darkThemePref")) {
+                    String dp = Settings.migrateThemeId(body.str("darkThemePref", "lark-dark"));
+                    settings.darkThemePref = Settings.CURATED_THEMES.contains(dp) ? dp : "lark-dark";
+                }
+                if (body.has("customThemeJson")) {
+                    String customRaw = body.str("customThemeJson", "");
+                    if (!customRaw.isBlank()) {
+                        Json.Obj check = RustBridge.get().chromaticValidateTheme(customRaw);
+                        if (!check.bool("ok")) {
+                            throw new RequestFail(400, check.str("error", "Invalid custom theme JSON."));
+                        }
+                        Json.Obj normTheme = check.obj("theme");
+                        settings.customThemeJson = normTheme != null ? normTheme.write() : customRaw;
+                    } else {
+                        settings.customThemeJson = "";
+                    }
+                }
+                if (body.has("uiDensity")) {
+                    String d = body.str("uiDensity", "comfortable");
+                    if (Settings.UI_DENSITIES.contains(d)) settings.uiDensity = d;
+                }
+                if (body.has("uiFontSize")) {
+                    settings.uiFontSize = Settings.clamp((int) body.longVal("uiFontSize"), 12, 20, settings.uiFontSize);
+                }
+                if (body.has("scaleFiles")) settings.scaleFiles = Settings.clamp((int) body.longVal("scaleFiles"), 80, 140, settings.scaleFiles);
+                if (body.has("scaleOutline")) settings.scaleOutline = Settings.clamp((int) body.longVal("scaleOutline"), 80, 140, settings.scaleOutline);
+                if (body.has("scaleConsole")) settings.scaleConsole = Settings.clamp((int) body.longVal("scaleConsole"), 80, 140, settings.scaleConsole);
+                if (body.has("scaleAssist")) settings.scaleAssist = Settings.clamp((int) body.longVal("scaleAssist"), 80, 140, settings.scaleAssist);
+                if (body.has("editorLineHeight")) {
+                    String lh = body.str("editorLineHeight", "balanced");
+                    if (Settings.LINE_HEIGHTS.contains(lh)) settings.editorLineHeight = lh;
+                }
+                if (body.has("commentItalics")) settings.commentItalics = body.bool("commentItalics");
+                if (body.has("paramItalics")) settings.paramItalics = body.bool("paramItalics");
+                if (body.has("rainbowBrackets")) settings.rainbowBrackets = body.bool("rainbowBrackets");
+                if (body.has("indentGuides")) settings.indentGuides = body.bool("indentGuides");
+                if (body.has("stickyScroll")) settings.stickyScroll = body.bool("stickyScroll");
+                if (body.has("relativeLineNumbers")) settings.relativeLineNumbers = body.bool("relativeLineNumbers");
+                if (body.has("breadcrumbs")) settings.breadcrumbs = body.bool("breadcrumbs");
+                if (body.has("whitespaceMode")) {
+                    String ws = body.str("whitespaceMode", "selection");
+                    if (Settings.WHITESPACE_MODES.contains(ws)) settings.whitespaceMode = ws;
+                }
+                if (body.has("defaultBuildMode")) {
+                    String bm = body.str("defaultBuildMode", "smartbuild");
+                    if (Settings.BUILD_MODES.contains(bm)) settings.defaultBuildMode = bm;
+                }
+                if (body.has("defaultJvmArgs")) {
+                    String args = body.str("defaultJvmArgs", "");
+                    settings.defaultJvmArgs = args.length() > 512 ? args.substring(0, 512) : args;
+                }
+                if (body.has("simplifyCompilerOutput")) settings.simplifyCompilerOutput = body.bool("simplifyCompilerOutput");
                 if (body.has("lastProject")) settings.lastProject = body.str("lastProject", "");
                 if (body.has("fontSize")) {
                     int size = (int) body.longVal("fontSize");
-                    settings.fontSize = Settings.clamp(size, 11, 28, settings.fontSize);
+                    settings.fontSize = Settings.clamp(size, 10, 40, settings.fontSize);
                 }
                 if (body.has("zoom")) {
                     int zoom = (int) body.longVal("zoom");
@@ -342,6 +514,44 @@ public final class Server {
                     settings.autoSaveDelayMs = delay;
                 }
                 if (body.has("formatOnSave")) settings.formatOnSave = body.bool("formatOnSave");
+                if (body.has("intelEnabled")) settings.intelEnabled = body.bool("intelEnabled");
+                if (body.has("quickFixEnabled")) settings.quickFixEnabled = body.bool("quickFixEnabled");
+                if (body.has("quickFixStrength")) {
+                    String s = body.str("quickFixStrength", "balanced");
+                    if (!"conservative".equals(s) && !"balanced".equals(s) && !"aggressive".equals(s)) {
+                        throw new RequestFail(400, "Quick Fix strength must be conservative, balanced, or aggressive.");
+                    }
+                    settings.quickFixStrength = s;
+                }
+                if (body.has("intelExplainEnabled")) settings.intelExplainEnabled = body.bool("intelExplainEnabled");
+                if (body.has("intelLightbulbs")) settings.intelLightbulbs = body.bool("intelLightbulbs");
+                if (body.has("intelInlineDiagnostics")) settings.intelInlineDiagnostics = body.bool("intelInlineDiagnostics");
+                if (body.has("intelPreviews")) settings.intelPreviews = body.bool("intelPreviews");
+                if (body.has("intelDelayMs")) {
+                    int intelDelay = (int) body.longVal("intelDelayMs");
+                    settings.intelDelayMs = Settings.clamp(intelDelay, 150, 2000, settings.intelDelayMs);
+                }
+                if (body.has("intelBackgroundValidation")) settings.intelBackgroundValidation = body.bool("intelBackgroundValidation");
+                if (body.has("intelQualitySuggestions")) settings.intelQualitySuggestions = body.bool("intelQualitySuggestions");
+                if (body.has("intelUnusedImports")) settings.intelUnusedImports = body.bool("intelUnusedImports");
+                if (body.has("terminalShell")) {
+                    String sh = body.str("terminalShell", "auto");
+                    if (!Settings.TERMINAL_SHELLS.contains(sh)) throw new RequestFail(400, "Unknown terminal shell.");
+                    settings.terminalShell = sh;
+                }
+                if (body.has("terminalFontSize")) {
+                    settings.terminalFontSize = Settings.clamp((int) body.longVal("terminalFontSize"), 10, 26, settings.terminalFontSize);
+                }
+                if (body.has("terminalScrollback")) {
+                    settings.terminalScrollback = Settings.clamp((int) body.longVal("terminalScrollback"), 500, 20000, settings.terminalScrollback);
+                }
+                if (body.has("terminalPrivateDefault")) settings.terminalPrivateDefault = body.bool("terminalPrivateDefault");
+                if (body.has("shareDisplayName")) {
+                    String dn = body.str("shareDisplayName", "").trim();
+                    settings.shareDisplayName = dn.length() > 64 ? dn.substring(0, 64) : dn;
+                }
+                if (body.has("shareBird")) settings.shareBird = ShareSession.bird(body.str("shareBird", "classic"));
+                if (body.has("shareShowPositions")) settings.shareShowPositions = body.bool("shareShowPositions");
                 if (body.has("shareRelayUrl")) {
                     String relay = body.str("shareRelayUrl", "").trim();
                     if (!relay.isBlank()) {
@@ -370,7 +580,23 @@ public final class Server {
                     settings.updateFeed = feed;
                 }
                 settings.save();
+                account.scheduleDebouncedSync();
                 sendJson(exchange, 200, settingsJson());
+                return;
+            }
+        }
+        if ("/api/account".equals(path) || "/api/friends".equals(path)) {
+            if (!isLoopbackPeer(exchange)) throw new RequestFail(403, "Account controls are local-only.");
+            if ("GET".equals(method)) {
+                String op = "/api/friends".equals(path) ? "friends.list" : "account.status";
+                sendJson(exchange, 200, account.handle(op, new Json.Obj()));
+                return;
+            }
+            if ("POST".equals(method)) {
+                Json.Obj body = body(exchange);
+                String action = body.str("action", "");
+                if (action.isBlank()) throw new RequestFail(400, "Missing account action.");
+                sendJson(exchange, 200, account.handle(action, body));
                 return;
             }
         }
@@ -470,7 +696,178 @@ public final class Server {
         }
         if ("/api/check".equals(path) && "POST".equals(method)) {
             Json.Obj body = body(exchange);
-            sendJson(exchange, 200, checker.check(projects.projectDir(body.str("project", ""))));
+            String projId = body.str("project", "");
+            Path dir = projects.projectDir(projId);
+            String mode = body.has("mode") ? body.str("mode", "smartbuild") : projects.projectBuildMode(projId);
+            sendJson(exchange, 200, checker.check(dir, SmartBuild.parseOverlays(body), mode));
+            return;
+        }
+        if ("/api/smartbuild/build".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String projId = body.str("project", "");
+            Path dir = projects.projectDir(projId);
+            String mode = body.has("mode") ? body.str("mode", "smartbuild") : projects.projectBuildMode(projId);
+            String jdkPath = projects.projectJdkPath(projId);
+            try {
+                SmartBuild.BuildOutcome out = SmartBuild.build(
+                        dir,
+                        SmartBuild.parseOverlays(body),
+                        mode,
+                        body.str("intent", "compile"),
+                        body.str("mainClass", ""),
+                        jdkPath,
+                        body.bool("clean"),
+                        body.bool("debugInfo"),
+                        body.bool("lint"),
+                        body.bool("includeTests"),
+                        45);
+                Json.Obj payload = new Json.Obj()
+                        .put("ok", out.ok)
+                        .put("engine", out.engine)
+                        .put("mode", out.mode)
+                        .put("category", out.category)
+                        .put("cacheHit", out.cacheHit)
+                        .put("summary", out.summary)
+                        .put("selectedMain", out.selectedMain)
+                        .put("compilerOutput", out.compilerOutput)
+                        .put("entryPoints", out.entryPoints)
+                        .put("notices", out.notices)
+                        .put("lastGood", SmartBuild.lastGoodStatus(dir));
+                Json.Arr probs = new Json.Arr();
+                for (Runner.Problem p : SmartBuild.toRunnerProblems(out.diagnostics)) probs.add(p.toJson());
+                payload.put("problems", probs);
+                sendJson(exchange, 200, payload);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RequestFail(500, "Build interrupted.");
+            }
+            return;
+        }
+        if ("/api/smartbuild/verify".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String projId = body.str("project", "");
+            Path dir = projects.projectDir(projId);
+            String mode = body.has("mode") ? body.str("mode", "smartbuild") : projects.projectBuildMode(projId);
+            String jdkPath = projects.projectJdkPath(projId);
+            try {
+                sendJson(exchange, 200, SmartBuild.verify(
+                        dir, SmartBuild.parseOverlays(body), mode, body.str("mainClass", ""), jdkPath));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RequestFail(500, "Verify interrupted.");
+            }
+            return;
+        }
+        if ("/api/smartbuild/plan".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String projId = body.str("project", "");
+            Path dir = projects.projectDir(projId);
+            try {
+                Json.Obj res = SmartBuild.plan(dir, SmartBuild.parseOverlays(body));
+                res.put("buildMode", projects.projectBuildMode(projId));
+                res.put("jdkPath", projects.projectJdkPath(projId));
+                sendJson(exchange, 200, res);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RequestFail(500, "Plan interrupted.");
+            }
+            return;
+        }
+        if ("/api/smartbuild/export".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String projId = body.str("project", "");
+            Path dir = projects.projectDir(projId);
+            String destRaw = body.str("destinationDir", "").trim();
+            if (!destRaw.isBlank()) {
+                Path destPath = Path.of(destRaw).toAbsolutePath().normalize();
+                Path allowedRoot = settings.projectsDir().toAbsolutePath().normalize();
+                if (!destPath.startsWith(allowedRoot) && !destPath.startsWith(dir.toAbsolutePath().normalize().getParent())) {
+                    throw new RequestFail(400, "Export destination must stay inside your workspace or alongside the project folder.");
+                }
+            }
+            try {
+                sendJson(exchange, 200, SmartBuild.exportStandard(
+                        dir,
+                        destRaw,
+                        SmartBuild.parseOverlays(body),
+                        !body.has("verifyWithJavac") || body.bool("verifyWithJavac"),
+                        body.bool("previewOnly")));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RequestFail(500, "Export interrupted.");
+            }
+            return;
+        }
+        if ("/api/smartbuild/last-good".equals(path) && "GET".equals(method)) {
+            String projId = query(exchange, "project");
+            if (projId == null || projId.isBlank()) throw new RequestFail(400, "Missing project.");
+            sendJson(exchange, 200, new Json.Obj().put("ok", true).put("lastGood",
+                    SmartBuild.lastGoodStatus(projects.projectDir(projId))));
+            return;
+        }
+        if ("/api/intel/analyze".equals(path) && "POST".equals(method)) {
+            sendJson(exchange, 200, handleIntelAnalyze(body(exchange)));
+            return;
+        }
+        if ("/api/intel/actions".equals(path) && "POST".equals(method)) {
+            sendJson(exchange, 200, handleIntelActions(body(exchange)));
+            return;
+        }
+        if ("/api/intel/explain".equals(path) && "POST".equals(method)) {
+            sendJson(exchange, 200, handleIntelExplain(body(exchange)));
+            return;
+        }
+        if ("/api/intel/fix-all".equals(path) && "POST".equals(method)) {
+            sendJson(exchange, 200, handleIntelFixAll(body(exchange)));
+            return;
+        }
+        if ("/api/intel/fix-apply".equals(path) && "POST".equals(method)) {
+            sendJson(exchange, 200, handleIntelFixApply(body(exchange)));
+            return;
+        }
+        if ("/api/intel/organize-imports".equals(path) && "POST".equals(method)) {
+            sendJson(exchange, 200, handleIntelOrganizeImports(body(exchange)));
+            return;
+        }
+        if ("/api/intel/restart".equals(path) && "POST".equals(method)) {
+            JavaEngine.get().restart();
+            sendJson(exchange, 200, new Json.Obj().put("ok", true));
+            return;
+        }
+        if ("/api/rust/search".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            Path root = projects.projectDir(body.str("project", ""));
+            String query = body.str("query", "");
+            boolean cs = body.bool("caseSensitive");
+            sendJson(exchange, 200, RustBridge.get().searchProject(root, query, cs));
+            return;
+        }
+        if ("/api/chromatic/syntax".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            String docId = body.str("docId", "untitled.java");
+            long version = body.longVal("version");
+            String text = body.str("text", "");
+            Integer changedFrom = body.has("changedFromLine") ? (int) body.longVal("changedFromLine") : null;
+            boolean reset = body.bool("reset");
+            sendJson(exchange, 200, RustBridge.get().chromaticSyntaxUpdate(docId, version, text, changedFrom, reset));
+            return;
+        }
+        if ("/api/chromatic/syntax/close".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            RustBridge.get().chromaticSyntaxClose(body.str("docId", ""));
+            sendJson(exchange, 200, new Json.Obj().put("ok", true));
+            return;
+        }
+        if ("/api/chromatic/theme/validate".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            Json.Obj res = RustBridge.get().chromaticValidateTheme(body.str("raw", ""));
+            sendJson(exchange, res.bool("ok") ? 200 : 400, res);
+            return;
+        }
+        if ("/api/chromatic/theme/migrate".equals(path) && "POST".equals(method)) {
+            Json.Obj body = body(exchange);
+            sendJson(exchange, 200, RustBridge.get().chromaticMigrateTheme(
+                    body.str("theme", ""), body.str("accent", "#69BDB2")));
             return;
         }
         if ("/api/import".equals(path) && "POST".equals(method)) {
@@ -497,13 +894,17 @@ public final class Server {
         }
         if ("/api/run".equals(path) && "POST".equals(method)) {
             Json.Obj body = body(exchange);
-            share.guardRun(body.str("project", ""));
+            String projId = body.str("project", "");
+            share.guardRun(projId);
             String args = body.str("args", "");
             String stdin = body.str("stdin", "");
             if (args.length() > 2_000) throw new RequestFail(400, "Those arguments are too long.");
             if (stdin.length() > 100_000) throw new RequestFail(400, "That input is too long.");
-            String id = runner.start(projects.projectDir(body.str("project", "")),
-                    body.str("mainClass", ""), args, stdin);
+            String mode = body.has("mode") ? body.str("mode", "smartbuild") : projects.projectBuildMode(projId);
+            String id = runner.start(projects.projectDir(projId),
+                    body.str("mainClass", ""), args, stdin,
+                    SmartBuild.parseOverlays(body), mode,
+                    body.bool("clean"), body.bool("compileOnly"), body.bool("useLastGood"));
             sendJson(exchange, 200, new Json.Obj().put("ok", true).put("id", id));
             return;
         }
@@ -600,11 +1001,15 @@ public final class Server {
                     }
                 }
             }
+            String projId = body.str("project", "");
+            String mode = body.has("mode") ? body.str("mode", "smartbuild") : projects.projectBuildMode(projId);
             sendJson(exchange, 200, debugger.start(
-                    projects.projectDir(body.str("project", "")),
+                    projects.projectDir(projId),
                     body.str("mainClass", ""),
                     body.str("args", ""),
-                    bps));
+                    bps,
+                    SmartBuild.parseOverlays(body),
+                    mode));
             return;
         }
         if (parts.length == 4 && "api".equals(parts[1]) && "debug".equals(parts[2]) && "GET".equals(method)) {
@@ -649,7 +1054,7 @@ public final class Server {
             Path cwd = projectId.isBlank()
                     ? settings.projectsDir()
                     : projects.projectDir(projectId);
-            sendJson(exchange, 200, terminal.start(cwd));
+            sendJson(exchange, 200, terminal.start(cwd, settings.terminalShell));
             return;
         }
         if (parts.length == 4 && "api".equals(parts[1]) && "terminal".equals(parts[2]) && "GET".equals(method)) {
@@ -668,8 +1073,9 @@ public final class Server {
             sendJson(exchange, 200, terminal.stop(decode(parts[3])));
             return;
         }
-        if ("/api/github/token".equals(path) && "POST".equals(method)) {
-            sendJson(exchange, 200, github.saveToken(body(exchange).str("token", "")));
+        if ("/api/github/logout".equals(path) && "POST".equals(method)) {
+            optionalBody(exchange);
+            sendJson(exchange, 200, github.signOut());
             return;
         }
         if ("/api/github/repos".equals(path) && "GET".equals(method)) {
@@ -729,11 +1135,28 @@ public final class Server {
             return;
         }
         if ("/api/github/login".equals(path) && "POST".equals(method)) {
-            sendJson(exchange, 200, github.beginLogin("http://127.0.0.1:" + port));
+            Json.Obj body = optionalBody(exchange);
+            boolean reset = body.bool("reset") || "1".equals(query(exchange, "reset"));
+            sendJson(exchange, 200, github.beginLogin("http://127.0.0.1:" + port, reset));
             return;
         }
         if ("/api/github/status".equals(path) && "GET".equals(method)) {
             sendJson(exchange, 200, github.status());
+            return;
+        }
+        if ("/api/github/begin.js".equals(path) && "GET".equals(method)) {
+            send(exchange, 200, "application/javascript; charset=utf-8",
+                    ("(function(){var f=document.getElementById('gh-manifest-form');"
+                    + "if(f){f.submit();return;}"
+                    + "var a=document.getElementById('gh-continue-link');"
+                    + "if(a&&a.href){window.location.replace(a.href);}})();")
+                    .getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if ("/api/github/done.js".equals(path) && "GET".equals(method)) {
+            send(exchange, 200, "application/javascript; charset=utf-8",
+                    "window.setTimeout(function(){try{window.close();}catch(_){}},350);"
+                    .getBytes(StandardCharsets.UTF_8));
             return;
         }
         if ("/api/github/begin".equals(path) && "GET".equals(method)) {
@@ -779,7 +1202,9 @@ public final class Server {
             if (parts.length == 4 && "PUT".equals(method)) {
                 Json.Obj body = body(exchange);
                 projects.updateMeta(id, body.str("name"), body.str("mainClass"), body.arr("runConfigs"),
-                        body.has("name"), body.has("mainClass"), body.has("runConfigs"));
+                        body.str("buildMode"), body.str("jdkPath"),
+                        body.has("name"), body.has("mainClass"), body.has("runConfigs"),
+                        body.has("buildMode"), body.has("jdkPath"));
                 sendJson(exchange, 200, new Json.Obj().put("ok", true));
                 return;
             }
@@ -827,39 +1252,30 @@ public final class Server {
         sendJson(exchange, 404, new Json.Obj().put("ok", false).put("error", "No such API."));
     }
 
+    private volatile Json.Obj cachedSettingsRegistry;
+
     private Json.Obj settingsJson() {
-        return new Json.Obj()
-                .put("ok", true)
-                .put("theme", settings.theme)
-                .put("fontSize", settings.fontSize)
-                .put("zoom", settings.zoom)
-                .put("fontFamily", settings.fontFamily == null ? "jetbrains" : settings.fontFamily)
-                .put("ligatures", settings.ligatures)
-                .put("indentSize", settings.indentSize)
-                .put("indentWithTabs", settings.indentWithTabs)
-                .put("lineWrapping", settings.lineWrapping)
-                .put("lineNumbers", settings.lineNumbers)
-                .put("minimapEnabled", settings.minimapEnabled)
-                .put("minimapWidth", settings.minimapWidth)
-                .put("minimapSide", settings.minimapSide)
-                .put("minimapSyntax", settings.minimapSyntax)
-                .put("minimapMarkers", settings.minimapMarkers)
-                .put("trayOutlines", settings.trayOutlines)
-                .put("autoSave", settings.autoSave)
-                .put("autoSaveDelayMs", settings.autoSaveDelayMs)
-                .put("formatOnSave", settings.formatOnSave)
-                .put("tokenSet", settings.githubToken != null && !settings.githubToken.isBlank())
-                .put("githubLogin", settings.githubLogin == null ? "" : settings.githubLogin)
-                .put("lastProject", settings.lastProject == null ? "" : settings.lastProject)
-                .put("updateFeed", settings.updateFeed == null ? "" : settings.updateFeed)
-                .put("shareRelayUrl", settings.shareRelayUrl == null ? "" : settings.shareRelayUrl)
+        if (cachedSettingsRegistry == null) {
+            cachedSettingsRegistry = RustBridge.get().settingsRegistry();
+        }
+        Json.Obj pub = settings.toPublicObj();
+        Json.Obj out = new Json.Obj();
+        for (String key : pub.keys()) out.put(key, pub.get(key));
+        out.put("ok", true)
+                .put("values", pub)
+                .put("registry", cachedSettingsRegistry)
+                .put("modifiedKeys", settings.lastModifiedKeys != null ? settings.lastModifiedKeys : settings.modifiedKeysJson())
+                .put("warnings", settings.lastWarnings != null ? settings.lastWarnings : new Json.Arr())
+                .put("settingsEngine", settings.loadedEngine == null ? "rust" : settings.loadedEngine)
                 .put("javaVersion", System.getProperty("java.version", ""))
+                .put("javaHome", System.getProperty("java.home", ""))
                 .put("projectsDir", settings.projectsDir().toString())
                 .put("version", Settings.VERSION)
                 .put("edition", editionName())
                 .put("channel", channelName())
                 .put("mobile", Mobile.isMobile())
                 .put("lan", lan);
+        return out;
     }
 
     private static String editionName() {
@@ -1144,8 +1560,44 @@ public final class Server {
         int limit = filePayload ? 125_000_000 : 5_000_000;
         byte[] data = exchange.getRequestBody().readNBytes(limit + 1);
         if (data.length == 0) throw new RequestFail(400, "That request was empty.");
-        if (data.length > limit) throw new RequestFail(413, "That request is too large.");
-        return Json.parseObj(new String(data, StandardCharsets.UTF_8));
+        if (data.length > limit) {
+            drainRequestBody(exchange);
+            throw new RequestFail(413, "That request is too large.");
+        }
+        try {
+            return Json.parseObj(new String(data, StandardCharsets.UTF_8));
+        } catch (RuntimeException e) {
+            throw new RequestFail(400, "Invalid request data.");
+        }
+    }
+
+    private static Json.Obj optionalBody(HttpExchange exchange) throws IOException {
+        byte[] data = exchange.getRequestBody().readNBytes(65_536);
+        if (data.length == 0) return new Json.Obj();
+        String raw = new String(data, StandardCharsets.UTF_8).trim();
+        if (raw.isEmpty()) return new Json.Obj();
+        try {
+            return Json.parseObj(raw);
+        } catch (RuntimeException e) {
+            throw new RequestFail(400, "Invalid request data.");
+        }
+    }
+
+    private static void drainRequestBody(HttpExchange exchange) {
+        if (exchange == null) return;
+        try {
+            InputStream in = exchange.getRequestBody();
+            if (in == null) return;
+            byte[] buf = new byte[4096];
+            long total = 0;
+            while (total < 1_048_576L) {
+                int n = in.read(buf);
+                if (n <= 0) break;
+                total += n;
+            }
+        } catch (IOException ignored) {
+            // Best-effort drain before closing socket cleanly.
+        }
     }
 
     private static String query(HttpExchange exchange, String key) {
@@ -1197,6 +1649,293 @@ public final class Server {
         return name.equals("127.0.0.1") || name.equals("localhost") || name.equals("[::1]") || name.equals("::1");
     }
 
+    private Json.Obj handleIntelAnalyze(Json.Obj body) throws IOException {
+        Path project = projects.projectDir(body.str("project", ""));
+        long version = body.longVal("version");
+        java.util.Map<String, String> overlays = parseOverlays(body.obj("overlays"));
+        JavaEngine engine = JavaEngine.get();
+        long epoch = engine.nextEpoch(project);
+        JavaEngine.AnalysisOptions opts = new JavaEngine.AnalysisOptions(
+                settings.intelQualitySuggestions, settings.intelUnusedImports);
+        JavaEngine.AnalysisSnapshot snap = engine.analyze(project, overlays, version, opts);
+        boolean stale = engine.isStale(project, epoch);
+
+        Json.Arr problems = new Json.Arr();
+        boolean clean = true;
+        for (DiagnosticModel.DiagnosticItem d : snap.diagnostics) {
+            if ("error".equals(d.severity())) clean = false;
+            int actionCount = 0;
+            if (settings.quickFixEnabled) {
+                java.util.List<DiagnosticModel.CodeAction> actions = CodeActionEngine.actionsFor(
+                        snap, d, settings.intelBackgroundValidation);
+                actionCount = CodeActionEngine.filterByStrength(actions, settings.quickFixStrength).size();
+            }
+            problems.add(d.toJson(actionCount));
+        }
+        Json.Arr semanticLegend = new Json.Arr();
+        for (String name : SemanticTokenProvider.TOKEN_TYPES) semanticLegend.add(name);
+        Json.Obj semanticMap = new Json.Obj();
+        for (var entry : snap.semanticTokens.entrySet()) {
+            Json.Arr fileToks = new Json.Arr();
+            for (int[] tok : entry.getValue()) {
+                Json.Arr tup = new Json.Arr();
+                tup.add(new Json.Num(Integer.toString(tok[0])));
+                tup.add(new Json.Num(Integer.toString(tok[1])));
+                tup.add(new Json.Num(Integer.toString(tok[2])));
+                tup.add(new Json.Num(Integer.toString(tok[3])));
+                tup.add(new Json.Num(Integer.toString(tok[4])));
+                fileToks.add(tup);
+            }
+            semanticMap.put(entry.getKey(), fileToks);
+        }
+
+        return new Json.Obj()
+                .put("ok", true)
+                .put("version", version)
+                .put("stale", stale)
+                .put("elapsedMs", snap.elapsedMs)
+                .put("clean", clean)
+                .put("problems", problems)
+                .put("semanticLegend", semanticLegend)
+                .put("semanticTokens", semanticMap);
+    }
+
+    private Json.Obj handleIntelActions(Json.Obj body) throws IOException {
+        Path project = projects.projectDir(body.str("project", ""));
+        long version = body.longVal("version");
+        String diagId = body.str("diagnosticId", "");
+        String file = body.str("file", "");
+        int line = (int) body.longVal("line");
+        boolean validate = !body.has("validate") || body.bool("validate");
+        java.util.Map<String, String> overlays = parseOverlays(body.obj("overlays"));
+
+        JavaEngine engine = JavaEngine.get();
+        JavaEngine.AnalysisOptions opts = new JavaEngine.AnalysisOptions(
+                settings.intelQualitySuggestions, settings.intelUnusedImports);
+        JavaEngine.AnalysisSnapshot latest = engine.getLatestSnapshot(project);
+        JavaEngine.AnalysisSnapshot snap = (latest != null && latest.version == version && overlays.equals(latest.sources))
+                ? latest
+                : engine.analyze(project, overlays, version, opts);
+
+        String diagCode = body.str("code", "");
+        String diagMessage = body.str("message", "");
+        String diagPlain = body.str("plain", "");
+        String diagFingerprint = body.str("fingerprint", "");
+        String normFile = normalizeIntelPath(file);
+
+        java.util.List<DiagnosticModel.DiagnosticItem> matched = matchIntelDiagnostics(
+                snap, diagId, normFile, line, diagCode, diagMessage, diagPlain, diagFingerprint);
+        boolean resolved = matched.isEmpty() && (!diagId.isEmpty() || !diagCode.isEmpty() || !diagMessage.isEmpty() || !normFile.isEmpty());
+
+        Json.Arr diagsArr = new Json.Arr();
+        Json.Arr actionsArr = new Json.Arr();
+        for (DiagnosticModel.DiagnosticItem d : matched) {
+            java.util.List<DiagnosticModel.CodeAction> actions = settings.quickFixEnabled
+                    ? CodeActionEngine.filterByStrength(
+                            CodeActionEngine.actionsFor(snap, d, validate && settings.intelBackgroundValidation),
+                            settings.quickFixStrength)
+                    : java.util.List.of();
+            diagsArr.add(d.toJson(actions.size()));
+            for (DiagnosticModel.CodeAction a : actions) {
+                actionsArr.add(a.toJson());
+            }
+        }
+        return new Json.Obj()
+                .put("ok", true)
+                .put("version", version)
+                .put("diagnostics", diagsArr)
+                .put("actions", actionsArr)
+                .put("resolved", resolved);
+    }
+
+    private static String normalizeIntelPath(String path) {
+        if (path == null) return "";
+        String norm = path.replace('\\', '/').trim();
+        while (norm.startsWith("./")) norm = norm.substring(2);
+        while (norm.startsWith("/")) norm = norm.substring(1);
+        return norm;
+    }
+
+    private static boolean intelCodesMatch(String reqCode, String diagCode) {
+        if (reqCode == null || reqCode.isEmpty() || diagCode == null || diagCode.isEmpty()) return false;
+        if (reqCode.equals(diagCode)) return true;
+        if ("unused-import".equals(reqCode) && ("lark.unused.import".equals(diagCode) || "lark.duplicate.import".equals(diagCode))) {
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean intelDiagnosticMatchesText(DiagnosticModel.DiagnosticItem d, String code, String msg, String plain) {
+        if (intelCodesMatch(code, d.code())) return true;
+        if (msg != null && !msg.isEmpty() && (msg.equals(d.message()) || (d.message() != null && d.message().contains(msg)))) {
+            return true;
+        }
+        return plain != null && !plain.isEmpty() && plain.equals(d.plain());
+    }
+
+    private static java.util.List<DiagnosticModel.DiagnosticItem> matchIntelDiagnostics(
+            JavaEngine.AnalysisSnapshot snap,
+            String diagId,
+            String normFile,
+            int line,
+            String code,
+            String message,
+            String plain,
+            String fingerprint
+    ) {
+        java.util.List<DiagnosticModel.DiagnosticItem> matched = new java.util.ArrayList<>();
+        if (!diagId.isEmpty()) {
+            for (DiagnosticModel.DiagnosticItem d : snap.diagnostics) {
+                if (diagId.equals(d.id())) {
+                    matched.add(d);
+                    return matched;
+                }
+            }
+        }
+        if (normFile.isEmpty()) return matched;
+
+        // 1. Exact file + line match, narrowed by code/message when multiple diagnostics share a line.
+        java.util.List<DiagnosticModel.DiagnosticItem> onLine = new java.util.ArrayList<>();
+        for (DiagnosticModel.DiagnosticItem d : snap.diagnostics) {
+            if (normFile.equals(normalizeIntelPath(d.file())) && (line <= 0 || d.startLine() == line)) {
+                onLine.add(d);
+            }
+        }
+        if (!onLine.isEmpty()) {
+            if (!code.isEmpty() || !message.isEmpty() || !plain.isEmpty()) {
+                for (DiagnosticModel.DiagnosticItem d : onLine) {
+                    if (intelDiagnosticMatchesText(d, code, message, plain)) matched.add(d);
+                }
+            }
+            if (matched.isEmpty()) matched.addAll(onLine);
+            return matched;
+        }
+
+        // 2. Fallback for line-shifted / stale client diagnostics (matching fingerprint, code, or message within 12 lines).
+        DiagnosticModel.DiagnosticItem best = null;
+        int bestDist = Integer.MAX_VALUE;
+        for (DiagnosticModel.DiagnosticItem d : snap.diagnostics) {
+            if (!normFile.equals(normalizeIntelPath(d.file()))) continue;
+            boolean fpMatch = !fingerprint.isEmpty() && fingerprint.equals(d.fingerprint());
+            boolean textMatch = intelDiagnosticMatchesText(d, code, message, plain);
+            if (!fpMatch && !textMatch) continue;
+            int dist = line > 0 ? Math.abs(d.startLine() - line) : 0;
+            if (fpMatch || dist <= 12) {
+                if (dist < bestDist) {
+                    best = d;
+                    bestDist = dist;
+                }
+            }
+        }
+        if (best != null) matched.add(best);
+        return matched;
+    }
+
+    private Json.Obj handleIntelExplain(Json.Obj body) throws IOException {
+        Path project = projects.projectDir(body.str("project", ""));
+        long version = body.longVal("version");
+        String diagId = body.str("diagnosticId", "");
+        String file = body.str("file", "");
+        int line = (int) body.longVal("line");
+        String diagCode = body.str("code", "");
+        String diagMessage = body.str("message", "");
+        String diagPlain = body.str("plain", "");
+        String diagFingerprint = body.str("fingerprint", "");
+        java.util.Map<String, String> overlays = parseOverlays(body.obj("overlays"));
+
+        JavaEngine.AnalysisSnapshot snap = JavaEngine.get().analyze(
+                project, overlays, version,
+                new JavaEngine.AnalysisOptions(settings.intelQualitySuggestions, settings.intelUnusedImports));
+        java.util.List<DiagnosticModel.DiagnosticItem> matches = matchIntelDiagnostics(
+                snap, diagId, normalizeIntelPath(file), line, diagCode, diagMessage, diagPlain, diagFingerprint);
+        DiagnosticModel.DiagnosticItem target = matches.isEmpty() ? null : matches.get(0);
+        if (target == null) {
+            throw new RequestFail(404, "Diagnostic not found in current file — it may already be resolved.");
+        }
+        java.util.List<DiagnosticModel.CodeAction> actions = CodeActionEngine.actionsFor(snap, target, false);
+        Json.Obj explained = SmartExplain.explain(snap, target, actions);
+        explained.put("ok", true);
+        return explained;
+    }
+
+    private Json.Obj handleIntelFixAll(Json.Obj body) throws IOException {
+        if (!settings.quickFixEnabled) {
+            return new Json.Obj().put("ok", true).put("actions", new Json.Arr()).put("updatedFiles", new Json.Obj()).put("count", 0).put("version", body.longVal("version"));
+        }
+        Path project = projects.projectDir(body.str("project", ""));
+        long version = body.longVal("version");
+        String file = body.str("file", "");
+        boolean safeOnly = !body.has("safeOnly") || body.bool("safeOnly");
+        java.util.Map<String, String> overlays = parseOverlays(body.obj("overlays"));
+        try {
+            Json.Obj res = CodeActionEngine.fixAllPlan(project, overlays, version, file, safeOnly);
+            res.put("version", version);
+            return res;
+        } catch (Exception e) {
+            throw new RequestFail(500, e.getMessage() == null ? "Fix all failed." : e.getMessage());
+        }
+    }
+
+    private Json.Obj handleIntelFixApply(Json.Obj body) throws IOException {
+        if (!settings.quickFixEnabled) {
+            return new Json.Obj().put("ok", true).put("actions", new Json.Arr()).put("updatedFiles", new Json.Obj()).put("count", 0).put("skipped", 0).put("version", body.longVal("version"));
+        }
+        Path project = projects.projectDir(body.str("project", ""));
+        long version = body.longVal("version");
+        String file = body.str("file", "");
+        java.util.Map<String, String> overlays = parseOverlays(body.obj("overlays"));
+        java.util.List<CodeActionEngine.SelectionTarget> targets = new java.util.ArrayList<>();
+        Json.Arr selected = body.arr("selected");
+        if (selected != null) {
+            for (Json.Value v : selected.values()) {
+                if (v instanceof Json.Obj o) {
+                    targets.add(new CodeActionEngine.SelectionTarget(
+                            o.str("id", ""),
+                            o.str("title", ""),
+                            o.str("file", "")
+                    ));
+                } else if (v instanceof Json.Str s) {
+                    targets.add(new CodeActionEngine.SelectionTarget(s.value, "", ""));
+                }
+            }
+        }
+        try {
+            Json.Obj res = CodeActionEngine.applySelectedPlan(project, overlays, version, file, targets);
+            res.put("version", version);
+            return res;
+        } catch (Exception e) {
+            throw new RequestFail(500, e.getMessage() == null ? "Applying selected fixes failed." : e.getMessage());
+        }
+    }
+
+    private Json.Obj handleIntelOrganizeImports(Json.Obj body) throws IOException {
+        Path project = projects.projectDir(body.str("project", ""));
+        long version = body.longVal("version");
+        String file = body.str("file", "");
+        if (file.isEmpty()) throw new RequestFail(400, "Missing file path.");
+        java.util.Map<String, String> overlays = parseOverlays(body.obj("overlays"));
+        JavaEngine.AnalysisSnapshot snap = JavaEngine.get().analyze(
+                project, overlays, version, JavaEngine.AnalysisOptions.DEFAULT);
+        java.util.List<DiagnosticModel.TextEdit> edits = ImportFixProvider.organizeImportsEdits(snap, file);
+        Json.Arr editsArr = new Json.Arr();
+        for (DiagnosticModel.TextEdit e : edits) editsArr.add(e.toJson());
+        return new Json.Obj()
+                .put("ok", true)
+                .put("version", version)
+                .put("edits", editsArr)
+                .put("preview", DiagnosticModel.buildDiffPreview(snap.sources, edits));
+    }
+
+    private static java.util.Map<String, String> parseOverlays(Json.Obj overlaysObj) {
+        java.util.Map<String, String> map = new java.util.LinkedHashMap<>();
+        if (overlaysObj == null) return map;
+        for (String key : overlaysObj.keys()) {
+            String val = overlaysObj.str(key);
+            if (val != null) map.put(key.replace('\\', '/'), val);
+        }
+        return map;
+    }
+
     private static void sendJson(HttpExchange exchange, int status, Json.Value value) throws IOException {
         send(exchange, status, "application/json; charset=utf-8", value.write().getBytes(StandardCharsets.UTF_8));
     }
@@ -1225,6 +1964,12 @@ public final class Server {
                             + (exchange.getRequestURI().getPath().equals("/api/github/begin") ? " https://github.com" : "") + "; "
                             + "object-src 'none'; upgrade-insecure-requests");
         }
+        String reqPath = exchange.getRequestURI() == null ? "" : exchange.getRequestURI().getPath();
+        if (status >= 400 || reqPath.startsWith("/api/")) {
+            // Close API and error sockets cleanly so JDK HttpServer idle-reaping cannot reset fetch().
+            exchange.getResponseHeaders().set("Connection", "close");
+        }
+        drainRequestBody(exchange);
         exchange.sendResponseHeaders(status, data.length);
         exchange.getResponseBody().write(data);
         exchange.close();

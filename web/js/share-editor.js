@@ -11,9 +11,10 @@
   const gutterName = 'lark-share-gutter';
   const request = async (action, body = {}) => {
     let response;
-    try { response = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lark': '1' }, body: JSON.stringify({ action, writer, ...body }) }); }
+    const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+    try { response = await netFetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lark': '1' }, body: JSON.stringify({ action, writer, ...body }) }); }
     catch (error) { error.network = true; throw error; }
-    const data = await response.json(); if (!response.ok || !data.ok) { const error = new Error(data.error || 'Share request failed'); error.code = response.status; error.network = response.status >= 500; throw error; } return data;
+    const data = await response.json().catch(() => ({ ok: false, error: 'Share returned invalid response.' })); if (!response.ok || !data.ok) { const error = new Error(data.error || 'Share request failed'); error.code = response.status; error.network = response.status >= 500; throw error; } return data;
   };
   const recoveryKey = path => `lark-share-recovery:${session?.id}:${path}`;
   const recover = entry => {

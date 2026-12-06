@@ -3,5 +3,25 @@
 version = 4
 
 [[package]]
+name = "lark-account"
+version = "0.1.0"
+
+[[package]]
+name = "lark-chromatic"
+version = "0.1.0"
+dependencies = [
+ "lark-smartbuild",
+]
+
+[[package]]
 name = "lark-native"
+version = "0.1.0"
+dependencies = [
+ "lark-account",
+ "lark-chromatic",
+ "lark-smartbuild",
+]
+
+[[package]]
+name = "lark-smartbuild"
 version = "0.1.0"

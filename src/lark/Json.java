@@ -36,6 +36,11 @@ public final class Json {
             return this;
         }
 
+        public Obj put(String key, double value) {
+            map.put(key, Double.isFinite(value) ? new Num(Double.toString(value)) : Null.INSTANCE);
+            return this;
+        }
+
         public Obj put(String key, Value value) {
             map.put(key, value == null ? Null.INSTANCE : value);
             return this;
@@ -76,6 +81,10 @@ public final class Json {
         public long longVal(String key) {
             Value value = map.get(key);
             return value instanceof Num n ? n.longValue() : 0L;
+        }
+
+        public java.util.Set<String> keys() {
+            return map.keySet();
         }
 
         @Override

@@ -1,25 +1,37 @@
-# Lark
+# Lark 4.9.0
 
-**A welcoming place to learn and build with Java.**
+**A lightweight, local-first Java IDE powered by a hybrid Java + Rust native architecture.**
 
-Lark is a free, open-source Java development environment made for students, new programmers, and anyone who wants a focused place to write code. Its goal is simple: make it easier to start creating without getting lost in a complicated workspace.
+Lark is a free, open-source Java development environment designed to be fast, approachable, and distraction-free—with integrated debugging, Quick Fix code intelligence, Chromatic Studio theming, real-time Lark Share collaboration, and optional cross-device Lark Account synchronization.
 
-## What you can do
+## What's New in 4.9.0
 
-- Write, run, and debug Java programs.
-- Organize your code into projects and explore your files.
-- Get help understanding and navigating your code.
-- Make Lark feel like your own with themes and editor settings.
-- Work together with others using Lark Share on a local network or an approved HTTPS relay. [Read the Share relay guide](docs/share-relay-prototype.md).
+- **Lark Account & Lark Sync (Optional, Rust-First):** Synchronize themes, custom Chromatic palettes, fonts, keyboard shortcuts, and editor preferences across devices using OS-native credential storage (Windows Credential Manager, macOS Keychain, Linux Secret Service), RFC 7636 PKCE sign-in, offline-first queuing, automatic local backups, and 3-way conflict resolution.
+- **Lark Friends & Share Integration:** Add friends by `@username`, share optional online presence, send direct Lark Share invitations without room codes, and manage incoming/outgoing requests, blocking, and privacy controls.
+- **Integrated Settings Workspace:** Full-tab, registry-driven Preferences workspace (`Ctrl+,`) with instant fuzzy search, 11 organized categories, and flat theme-aware controls.
+- **Chromatic Studio & Curated Themes:** Built-in theme customizer with live syntax preview, accent presets, and 8 curated themes.
+- **Quick Fix All & Code Intelligence:** Transactional multi-file/batch Quick Fix application (`Select all`, `Safe only`, `Clear`) alongside Smart Explain and inline diagnostics.
+- **Auto Build & Hardened Local API:** Streamlined build experience, resilient request retries (`LarkNet`), and streamlined GitHub OAuth sign-in.
 
-The Explorer watches local project folders for file changes, including changes made outside Lark. Open an existing folder with **Open folder** to work directly in that folder. If an external change conflicts with unsaved edits, Lark keeps the editor contents and pauses autosave until you choose whether to overwrite the external file. Older browser-linked copies cannot watch their original folder; reopen the folder locally to enable automatic updates.
+## Architecture & Repository Structure
+
+Lark combines a portable Java backend, a persistent Rust native engine (`lark-native`), a lightweight web/desktop UI, and an optional Rust Account Server:
+
+- `src/lark/` — Core Java IDE server, JDK compilation/runner, JDI debugger, code intelligence, GitHub integration, and Lark Share transport/relay.
+- `native/lark-native/` — Persistent Rust native subsystem (`serve` JSON-lines RPC):
+  - `crates/account/` — Lark Account, Sync schema/merge, OS credential store, PKCE OAuth, and Friends client.
+  - `crates/smartbuild/` — Incremental Java project builder & dependency graph.
+  - `crates/chromatic/` — Incremental syntax tokenization & theme validation.
+  - `src/` — File search, keybindings validation, authoritative settings registry, workspace persistence, and PTY terminal.
+- `server/lark-account-server/` — Production Rust + Axum + PostgreSQL backend for Lark Account, Sync, and Friends (with `migrations/001_initial.sql`).
+- `web/` — Desktop & Web IDE frontend (CodeMirror, Settings Workspace, Chromatic Studio, Lark Share, Account & Friends UI).
+- `relay/` — Ephemeral HTTPS message relay for remote Lark Share sessions.
 
 ## Get Lark
 
-Visit the [Lark website](https://lark.rocks/) to learn more and find downloads for Windows, macOS, and Linux. You can also browse the [GitHub releases](https://github.com/TreyvoPrime/lark/releases) for available downloads and release notes.
+- **Desktop:** Visit [lark.rocks](https://lark.rocks/) or [GitHub Releases](https://github.com/TreyvoPrime/lark/releases) for Windows, macOS, and Linux builds.
+- **Web Preview:** Try Lark in your browser at [web.lark.rocks](https://web.lark.rocks/).
 
-## Get involved
-
-Lark is built in the open. You can explore the code, share ideas, or [report an issue](https://github.com/TreyvoPrime/lark/issues) to help make it better.
+## License
 
 Lark is available under the [MIT License](LICENSE).

@@ -1,152 +1,8 @@
 (function () {
-  const THEME_NAMES = {
-    "carbon-rose": "Carbon Rose",
-    "evergreen-gold": "Evergreen Gold",
-    "electric-charcoal": "Electric Charcoal",
-    "linen-ink": "Linen Ink",
-    "rose-quartz": "Rose Quartz",
-    "arctic-white": "Arctic White",
-    "pearl": "Pearl",
-    "cloud-blue": "Cloud Blue",
-    "sakura": "Sakura",
-    "glacier-mint": "Glacier Mint",
-    "silverstone": "Silverstone",
-    "lark-snowfall": "Lark Snowfall",
-    "lark-mint": "Lark Mint",
-    "lark-lavender": "Lark Lavender",
-    "lark-paper": "Lark Paper",
-    "lark-twilight": "Lark Twilight",
-    "lark-meadow": "Lark Meadow",
-    desk: "Desk",
-    slate: "Slate",
-    studio: "Studio",
-    daylight: "Daylight",
-    moss: "Moss",
-    ember: "Ember",
-    fog: "Fog",
-    blossom: "Blossom",
-    candy: "Candy",
-    midnight: "Midnight",
-    citrus: "Citrus",
-    harbor: "Harbor",
-    graphite: "Graphite & Teal",
-    navy: "Midnight Blue",
-    terminal: "Terminal Green",
-    parchment: "Paper & Ink",
-    ultraviolet: "Ultraviolet",
-    forest: "Forest",
-    monochrome: "Monochrome",
-    amber: "Amber Terminal",
-    lagoon: "Lagoon",
-    rosewood: "Rosewood",
-    nova: "Nova",
-    atelier: "Atelier",
-    obsidian: "Obsidian",
-    glacier: "Glacier",
-    cedar: "Cedar",
-    inkwell: "Inkwell",
-    porcelain: "Porcelain",
-    hearth: "Hearth",
-    canopy: "Canopy",
-    prism: "Prism",
-    volt: "Volt",
-    flare: "Flare",
-    reef: "Reef",
-    magma: "Magma",
-    aurora: "Aurora",
-    solar: "Solar",
-    lilac: "Lilac",
-    ocean: "Ocean",
-    espresso: "Espresso",
-    ink: "Desk",
-    paper: "Daylight",
-    tide: "Moss",
-    copper: "Ember",
-    chalk: "Fog",
-    kawaii: "Blossom",
-    pink: "Blossom"
-  };
-  const THEME_CANON = {
-    ink: "desk",
-    paper: "daylight",
-    tide: "moss",
-    copper: "ember",
-    chalk: "fog",
-    kawaii: "blossom",
-    pink: "blossom"
-  };
-  const THEME_IDS = [
-"carbon-rose", "evergreen-gold", "electric-charcoal", "linen-ink", "rose-quartz",
-    "arctic-white", "pearl", "cloud-blue", "sakura", "glacier-mint", "silverstone", "lark-snowfall", "lark-mint", "lark-lavender", "lark-paper", "lark-twilight", "lark-meadow",
-    "desk", "slate", "studio", "daylight", "moss", "ember", "fog",
-    "blossom", "candy", "midnight", "citrus", "harbor",
-    "graphite", "navy", "terminal", "parchment", "ultraviolet", "forest", "monochrome", "amber",
-    "lagoon", "rosewood", "nova", "atelier", "obsidian", "glacier",
-    "cedar", "inkwell", "porcelain", "hearth", "canopy",
-    "prism", "volt", "flare", "reef", "magma",
-    "aurora", "solar", "lilac", "ocean", "espresso"
+  const CHROMATIC = window.LarkThemes;
+  const THEME_IDS = (CHROMATIC && CHROMATIC.CURATED_ORDER) || [
+    "lark-dark", "lark-light", "midnight", "obsidian", "arctic", "ember", "aurora", "graphite"
   ];
-  /** Preview chip colors for the theme overlay tiles. */
-  const THEME_SWATCHES = {
-    "carbon-rose": { bg: "#19191c", accent: "#ed9bb8" },
-    "evergreen-gold": { bg: "#17201e", accent: "#dbbd78" },
-    "electric-charcoal": { bg: "#191c20", accent: "#83bfff" },
-    "linen-ink": { bg: "#f6f5f2", accent: "#286b59" },
-    "rose-quartz": { bg: "#fcf5f7", accent: "#963e65" },
-    "arctic-white": { bg: "#FFFFFF", accent: "#3282E6" },
-    "pearl": { bg: "#FCFCFD", accent: "#7162B5" },
-    "cloud-blue": { bg: "#F7FAFF", accent: "#3D85D8" },
-    "sakura": { bg: "#FFFAFC", accent: "#C65D88" },
-    "glacier-mint": { bg: "#F7FCFA", accent: "#218A70" },
-    "silverstone": { bg: "#F7F8FA", accent: "#5A6B85" },
-    "lark-snowfall": { bg: "#FFFFFF", accent: "#3A78AE" },
-    "lark-mint": { bg: "#F8FFFC", accent: "#23856B" },
-    "lark-lavender": { bg: "#FDFBFF", accent: "#745BA5" },
-    "lark-paper": { bg: "#FFFDF7", accent: "#80643C" },
-    "lark-twilight": { bg: "#191D30", accent: "#AAB8FF" },
-    "lark-meadow": { bg: "#F5FAED", accent: "#39734D" },
-    desk: { bg: "#2b2b2b", accent: "#cc7832" },
-    slate: { bg: "#2a2e33", accent: "#8aa4b8" },
-    studio: { bg: "#2c2926", accent: "#d19a66" },
-    daylight: { bg: "#f5f5f5", accent: "#0033b3" },
-    moss: { bg: "#1e2622", accent: "#e0a070" },
-    ember: { bg: "#241c18", accent: "#e89a5c" },
-    fog: { bg: "#eef1f4", accent: "#1750eb" },
-    blossom: { bg: "#fff0f6", accent: "#ff6b9d" },
-    candy: { bg: "#2a1520", accent: "#ff7eb3" },
-    midnight: { bg: "#0f1724", accent: "#5b9fd4" },
-    citrus: { bg: "#fff8e8", accent: "#e8a317" },
-    harbor: { bg: "#12262a", accent: "#3db8c5" },
-    graphite: { bg: "#171a1f", accent: "#36cfc9" },
-    navy: { bg: "#101827", accent: "#4d8dff" },
-    terminal: { bg: "#111311", accent: "#9fe870" },
-    parchment: { bg: "#f6f5f1", accent: "#4169a1" },
-    ultraviolet: { bg: "#191720", accent: "#a78bfa" },
-    forest: { bg: "#171d1a", accent: "#8fc9a3" },
-    monochrome: { bg: "#151515", accent: "#d4d4d4" },
-    amber: { bg: "#181512", accent: "#ffb454" },
-    lagoon: { bg: "#0f1f22", accent: "#2aa8a0" },
-    rosewood: { bg: "#24181c", accent: "#c45c6a" },
-    nova: { bg: "#12161c", accent: "#3de0d0" },
-    atelier: { bg: "#1a1c22", accent: "#3d5a80" },
-    obsidian: { bg: "#121212", accent: "#d4a45a" },
-    glacier: { bg: "#e8eef3", accent: "#4a7a9b" },
-    cedar: { bg: "#221c18", accent: "#c4784a" },
-    inkwell: { bg: "#1a1e24", accent: "#6b8cae" },
-    porcelain: { bg: "#f3f1ec", accent: "#5a7d9a" },
-    hearth: { bg: "#231c18", accent: "#c07048" },
-    canopy: { bg: "#171d19", accent: "#5f8f6a" },
-    prism: { bg: "#0c0d12", accent: "#ff4fd8" },
-    volt: { bg: "#0a0f1c", accent: "#ffe566" },
-    flare: { bg: "#1a0e0a", accent: "#ff6b2d" },
-    reef: { bg: "#04181c", accent: "#2ee6c5" },
-    magma: { bg: "#140808", accent: "#ff3b3b" },
-    aurora: { bg: "#101c1d", accent: "#72e6bd" },
-    solar: { bg: "#fff7df", accent: "#c76b00" },
-    lilac: { bg: "#201a2b", accent: "#c7a0ff" },
-    ocean: { bg: "#071b2a", accent: "#4fc3f7" },
-    espresso: { bg: "#211814", accent: "#e0a36c" }
-  };
   const BOOT_ID = (typeof crypto !== "undefined" && crypto.randomUUID)
     ? crypto.randomUUID()
     : ("boot-" + Date.now() + "-" + Math.random().toString(16).slice(2));
@@ -170,11 +26,6 @@
     consolas: 'Consolas, Menlo, Monaco, "Courier New", monospace',
     system: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
   };
-  /** Themes where each syntax token family is clearly a different color. */
-  const DISTINCT_THEME_IDS = [
-    "prism", "volt", "flare", "reef", "magma",
-    "candy", "terminal", "ultraviolet", "nova", "citrus"
-  ];
   const state = {
     settings: null,
     projects: [],
@@ -221,8 +72,17 @@
     searchHits: [],
     searchIndex: 0,
     dragPath: null,
-    dragTab: null
+    dragTab: null,
+    closedTabs: []
   };
+  let workspaceCtrl = null;
+  const SETTINGS_TAB = "lark://settings";
+  let settingsView = null;
+  let lastSourceTabBeforeSettings = null;
+  let lastUpdateStatusText = "";
+  function isVirtualTab(path) {
+    return path === SETTINGS_TAB;
+  }
   const docs = new Map();
   let sharedGuest = false, sharePreviousProject = null;
   const parsedCache = new Map();
@@ -261,7 +121,8 @@
       throw new Error("Shared guests cannot execute host tools or change the shared file structure.");
     if (method === "POST" && /^\/api\/(run|debug|tests|terminal)$/.test(path) && window.LarkShareEditing?.sessionActive()) await window.LarkShareEditing.flush();
     if (!skipLocal) await window.LarkLocalFiles.before(method, path, body);
-    const res = await fetch(path, {
+    const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+    const res = await netFetch(path, {
       method: method,
       headers: { "Content-Type": "application/json", "X-Lark": "1" },
       body: body == null ? undefined : JSON.stringify(body)
@@ -279,28 +140,80 @@
     setTimeout(() => el.remove(), 4200);
   }
 
+  let themeDraft = null;
+  let themeSnapshot = null;
+
   function themeName(theme) {
-    return THEME_NAMES[theme] || "Slate";
+    const id = CHROMATIC ? CHROMATIC.migrateThemeId(theme) : (theme || "lark-dark");
+    if (id === "custom" && state.settings && state.settings.customThemeJson) {
+      try {
+        const p = JSON.parse(state.settings.customThemeJson);
+        if (p && p.name) return p.name;
+      } catch (_) {}
+      return "Custom Theme";
+    }
+    const def = CHROMATIC && CHROMATIC.THEMES[id];
+    return (def && def.name) || "Lark Dark";
   }
 
   function currentThemeId() {
-    const raw = document.documentElement.dataset.theme || "slate";
-    return THEME_CANON[raw] || raw;
+    if (themeDraft && themeDraft.theme) return themeDraft.theme;
+    const raw = (state.settings && state.settings.theme) || document.documentElement.dataset.theme || "lark-dark";
+    return CHROMATIC ? CHROMATIC.migrateThemeId(raw) : raw;
   }
 
-  function applyTheme(theme, save) {
-    theme = THEME_CANON[theme] || theme;
-    if (!THEME_NAMES[theme] || !THEME_IDS.includes(theme)) theme = "slate";
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("lark-theme", theme); } catch (e) {}
-    if ($("theme")) {
-      $("theme").textContent = "Themes";
-      $("theme").title = "Themes · " + themeName(theme);
+  function activeThemeState() {
+    const s = state.settings || {};
+    const d = themeDraft || {};
+    return {
+      theme: d.theme !== undefined ? d.theme : (s.theme || "lark-dark"),
+      syntaxTheme: d.syntaxTheme !== undefined ? d.syntaxTheme : (s.syntaxTheme || "match"),
+      accentColor: d.accentColor !== undefined ? d.accentColor : (s.accentColor || "match"),
+      themeSync: d.themeSync !== undefined ? d.themeSync : (s.themeSync || "manual"),
+      lightThemePref: d.lightThemePref !== undefined ? d.lightThemePref : (s.lightThemePref || "lark-light"),
+      darkThemePref: d.darkThemePref !== undefined ? d.darkThemePref : (s.darkThemePref || "lark-dark"),
+      customThemeJson: d.customThemeJson !== undefined ? d.customThemeJson : (s.customThemeJson || ""),
+      uiDensity: s.uiDensity || "comfortable",
+      editorLineHeight: s.editorLineHeight || "balanced",
+      commentItalics: s.commentItalics !== false,
+      paramItalics: !!s.paramItalics
+    };
+  }
+
+  function applyTheme(theme, save, overrideState) {
+    const eff = Object.assign(activeThemeState(), overrideState || {});
+    if (theme) eff.theme = CHROMATIC ? CHROMATIC.migrateThemeId(theme) : theme;
+    const resolved = CHROMATIC ? CHROMATIC.applyToDocument(document, eff) : null;
+    const activeId = (resolved && resolved.id) || eff.theme || "lark-dark";
+    if ($("theme")) $("theme").title = "Themes · " + themeName(activeId);
+    if ($("status-theme-pill")) {
+      $("status-theme-pill").textContent = (resolved && resolved.name) || themeName(activeId);
     }
-    if (save && state.settings) {
-      api("PUT", "/api/settings", { theme: theme }).catch((err) => toast(err.message));
+    if (save) {
+      if (!state.settings) state.settings = {};
+      Object.assign(state.settings, {
+        theme: eff.theme,
+        syntaxTheme: eff.syntaxTheme,
+        accentColor: eff.accentColor,
+        themeSync: eff.themeSync,
+        lightThemePref: eff.lightThemePref,
+        darkThemePref: eff.darkThemePref,
+        customThemeJson: eff.customThemeJson
+      });
+      api("PUT", "/api/settings", {
+        theme: eff.theme,
+        syntaxTheme: eff.syntaxTheme,
+        accentColor: eff.accentColor,
+        themeSync: eff.themeSync,
+        lightThemePref: eff.lightThemePref,
+        darkThemePref: eff.darkThemePref,
+        customThemeJson: eff.customThemeJson
+      }).catch((err) => toast(err.message));
     }
+    refreshAllEditors();
+    if (cmScratch) cmScratch.refresh();
     syncThemeOverlaySelection();
+    if (save && settingsView) settingsView.syncFromPayload({ values: state.settings });
   }
 
   function themeOverlayOpen() {
@@ -314,42 +227,189 @@
   }
 
   function themesForFilter(mode) {
-    if (mode === "distinct") {
-      return THEME_IDS.filter((id) => DISTINCT_THEME_IDS.includes(id));
-    }
-    return THEME_IDS.slice();
+    const search = ($("theme-search") ? $("theme-search").value : "").trim().toLowerCase();
+    const list = THEME_IDS.slice();
+    const eff = activeThemeState();
+    if (eff.customThemeJson) list.push("custom");
+    return list.filter((id) => {
+      const resolved = id === "custom"
+        ? (CHROMATIC && CHROMATIC.validateCustomTheme(eff.customThemeJson).theme)
+        : (CHROMATIC && CHROMATIC.THEMES[id]);
+      if (!resolved) return false;
+      if (mode === "light" && resolved.mode !== "light") return false;
+      if (mode === "dark" && resolved.mode !== "dark") return false;
+      if (search) {
+        const hay = (resolved.name + " " + (resolved.tagline || "") + " " + resolved.mode).toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
   }
 
   function makeThemeTile(id) {
-    const sw = THEME_SWATCHES[id] || { bg: "#333", accent: "#6897bb" };
+    const eff = activeThemeState();
+    let def = null;
+    if (id === "custom" && CHROMATIC && eff.customThemeJson) {
+      def = CHROMATIC.validateCustomTheme(eff.customThemeJson).theme;
+    } else if (CHROMATIC && CHROMATIC.THEMES[id]) {
+      def = CHROMATIC.THEMES[id];
+    }
+    if (!def) return document.createElement("div");
+    const appT = def.tokens.application;
+    const wsT = def.tokens.workspace;
+    const edT = def.tokens.editor;
+    const synT = def.tokens.syntax;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "theme-tile";
     btn.dataset.themeChoice = id;
-    if (DISTINCT_THEME_IDS.includes(id)) btn.classList.add("theme-tile-distinct");
-    btn.innerHTML =
-      '<span class="theme-tile-preview" style="--tile-bg:' + sw.bg + ";--tile-accent:" + sw.accent + '"></span>'
-      + '<span class="theme-tile-name">' + themeName(id) + "</span>"
-      + '<span class="theme-tile-meta">Click to preview</span>';
+
+    const preview = document.createElement("div");
+    preview.className = "theme-mini-ide";
+    preview.style.background = appT.windowBg;
+    preview.innerHTML =
+      '<div class="theme-mini-bar" style="background:' + appT.toolbarBg + ';border-bottom:1px solid ' + appT.border + '">'
+      + '<div class="theme-mini-dots"><span style="background:' + appT.border + '"></span><span style="background:' + appT.border + '"></span><span style="background:' + appT.border + '"></span></div>'
+      + '<span class="theme-mini-pill" style="background:' + appT.accent + ';color:' + appT.accentInk + '">Run</span>'
+      + '</div>'
+      + '<div class="theme-mini-body">'
+      + '<div class="theme-mini-side" style="background:' + wsT.sidebarBg + ';border-right:1px solid ' + appT.borderSubtle + '">'
+      + '<div class="theme-mini-row" style="width:76%;background:' + appT.fgMuted + ';opacity:0.45"></div>'
+      + '<div class="theme-mini-row" style="width:88%;background:' + appT.accent + ';opacity:0.35"></div>'
+      + '<div class="theme-mini-row" style="width:65%;background:' + appT.fgMuted + ';opacity:0.35"></div>'
+      + '</div>'
+      + '<div class="theme-mini-ed" style="background:' + edT.editorBg + ';color:' + edT.editorFg + '">'
+      + '<div><span style="color:' + synT.modifier + '">public</span> <span style="color:' + synT.keyword + '">class</span> <span style="color:' + synT.classType + '">App</span> {</div>'
+      + '<div>  <span style="color:' + synT.modifier + '">final</span> <span style="color:' + synT.primitive + '">int</span> <span style="color:' + synT.constant + '">MAX</span> = <span style="color:' + synT.number + '">42</span>;</div>'
+      + '<div>  <span style="color:' + synT.method + '">log</span>(<span style="color:' + synT.string + '">"Chromatic"</span>);</div>'
+      + '<div>  <span style="color:' + synT.comment + ';font-style:italic">// clean contrast</span></div>'
+      + '</div>'
+      + '</div>';
+
+    const head = document.createElement("div");
+    head.className = "theme-tile-head";
+    const nameEl = document.createElement("span");
+    nameEl.className = "theme-tile-name";
+    nameEl.textContent = def.name;
+    const badge = document.createElement("span");
+    badge.className = "theme-tile-badge";
+    badge.textContent = def.mode;
+    head.append(nameEl, badge);
+
+    const tag = document.createElement("span");
+    tag.className = "theme-tile-tagline";
+    tag.textContent = def.tagline || "Curated Chromatic workspace";
+
+    btn.append(preview, head, tag);
     btn.addEventListener("click", () => {
-      applyTheme(id, true);
+      if (!themeDraft) themeDraft = activeThemeState();
+      themeDraft.theme = id;
+      themeDraft.themeSync = "manual";
+      if ($("theme-sync-select")) $("theme-sync-select").value = "manual";
+      syncThemeCustomizerUi();
+      applyTheme(id, false, themeDraft);
     });
     return btn;
+  }
+
+  function populateThemeSelects() {
+    if (!CHROMATIC) return;
+    const synSel = $("theme-syntax-select");
+    if (synSel && !synSel.options.length) {
+      const mOpt = document.createElement("option");
+      mOpt.value = "match";
+      mOpt.textContent = "Match UI Theme";
+      synSel.appendChild(mOpt);
+      THEME_IDS.forEach((id) => {
+        const opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = CHROMATIC.THEMES[id].name + " Syntax";
+        synSel.appendChild(opt);
+      });
+    }
+    const lpSel = $("theme-sync-light");
+    const dpSel = $("theme-sync-dark");
+    if (lpSel && !lpSel.options.length) {
+      THEME_IDS.filter((id) => CHROMATIC.THEMES[id].mode === "light").forEach((id) => {
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = CHROMATIC.THEMES[id].name;
+        lpSel.appendChild(o);
+      });
+    }
+    if (dpSel && !dpSel.options.length) {
+      THEME_IDS.filter((id) => CHROMATIC.THEMES[id].mode === "dark").forEach((id) => {
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = CHROMATIC.THEMES[id].name;
+        dpSel.appendChild(o);
+      });
+    }
+    const dots = $("theme-accent-dots");
+    if (dots && !dots.children.length && CHROMATIC.ACCENT_PRESETS) {
+      Object.entries(CHROMATIC.ACCENT_PRESETS).forEach(([key, preset]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "accent-dot";
+        b.dataset.accentChoice = key;
+        b.title = preset.label;
+        b.setAttribute("aria-label", "Accent: " + preset.label);
+        if (preset.hex) {
+          b.style.background = preset.hex;
+        } else {
+          b.style.background = "conic-gradient(#4EC4B4, #5E9BFF, #D595D8, #E38554, #4EC4B4)";
+        }
+        b.addEventListener("click", () => {
+          if (!themeDraft) themeDraft = activeThemeState();
+          themeDraft.accentColor = key;
+          syncThemeCustomizerUi();
+          applyTheme(themeDraft.theme, false, themeDraft);
+        });
+        dots.appendChild(b);
+      });
+    }
+  }
+
+  function syncThemeCustomizerUi() {
+    const eff = activeThemeState();
+    if ($("theme-syntax-select")) $("theme-syntax-select").value = eff.syntaxTheme || "match";
+    if ($("theme-sync-select")) $("theme-sync-select").value = eff.themeSync || "manual";
+    const isSys = eff.themeSync === "system";
+    if ($("theme-sync-light")) {
+      $("theme-sync-light").value = eff.lightThemePref || "lark-light";
+      $("theme-sync-light").hidden = !isSys;
+    }
+    if ($("theme-sync-dark")) {
+      $("theme-sync-dark").value = eff.darkThemePref || "lark-dark";
+      $("theme-sync-dark").hidden = !isSys;
+    }
+    if ($("theme-accent-dots")) {
+      $("theme-accent-dots").querySelectorAll(".accent-dot").forEach((dot) => {
+        dot.classList.toggle("on", dot.dataset.accentChoice === (eff.accentColor || "match"));
+      });
+    }
+    if ($("theme-accent-picker") && CHROMATIC) {
+      const res = CHROMATIC.resolveTheme(eff);
+      $("theme-accent-picker").value = (res.tokens.application.accent || "#4EC4B4").slice(0, 7);
+    }
   }
 
   function renderThemeGrid() {
     const grid = $("theme-grid");
     if (!grid) return;
+    populateThemeSelects();
+    syncThemeCustomizerUi();
     const mode = themeFilterMode();
     grid.innerHTML = "";
     grid.dataset.ready = "1";
     grid.dataset.filter = mode;
     const ids = themesForFilter(mode);
-    if (mode === "distinct") {
-      const note = document.createElement("p");
-      note.className = "theme-filter-note path-note";
-      note.textContent = "Distinct themes give keywords, strings, numbers, and types clearly different colors.";
-      grid.appendChild(note);
+    if (!ids.length) {
+      const empty = document.createElement("p");
+      empty.className = "path-note";
+      empty.textContent = "No themes match that filter.";
+      grid.appendChild(empty);
+      return;
     }
     ids.forEach((id) => grid.appendChild(makeThemeTile(id)));
     syncThemeOverlaySelection();
@@ -358,12 +418,13 @@
   function syncThemeOverlaySelection() {
     const grid = $("theme-grid");
     if (!grid) return;
-    const active = currentThemeId();
+    const eff = activeThemeState();
+    const active = eff.themeSync === "system" && window.matchMedia
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? eff.darkThemePref : eff.lightThemePref)
+      : currentThemeId();
     grid.querySelectorAll(".theme-tile").forEach((tile) => {
       const on = tile.dataset.themeChoice === active;
       tile.classList.toggle("active", on);
-      const meta = tile.querySelector(".theme-tile-meta");
-      if (meta) meta.textContent = on ? "Active" : "Click to preview";
     });
   }
 
@@ -372,8 +433,29 @@
     if (!panel) return;
     closePopovers();
     closeProjectOverlay();
+    themeSnapshot = activeThemeState();
+    themeDraft = Object.assign({}, themeSnapshot);
     renderThemeGrid();
     panel.hidden = false;
+  }
+
+  function closeThemeOverlay(commit) {
+    const panel = $("theme-overlay");
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    if (commit && themeDraft) {
+      const toCommit = Object.assign({}, themeDraft);
+      themeDraft = null;
+      themeSnapshot = null;
+      applyTheme(toCommit.theme, true, toCommit);
+    } else if (themeSnapshot) {
+      const restore = Object.assign({}, themeSnapshot);
+      themeDraft = null;
+      themeSnapshot = null;
+      applyTheme(restore.theme, false, restore);
+    } else {
+      themeDraft = null;
+    }
   }
 
   function bindThemeFilters() {
@@ -388,20 +470,107 @@
         renderThemeGrid();
       });
     });
-  }
-
-  function closeThemeOverlay() {
-    const panel = $("theme-overlay");
-    if (panel) panel.hidden = true;
+    if ($("theme-search")) {
+      $("theme-search").addEventListener("input", () => renderThemeGrid());
+    }
+    if ($("theme-syntax-select")) {
+      $("theme-syntax-select").addEventListener("change", (e) => {
+        if (!themeDraft) themeDraft = activeThemeState();
+        themeDraft.syntaxTheme = e.target.value;
+        applyTheme(themeDraft.theme, false, themeDraft);
+      });
+    }
+    if ($("theme-accent-picker")) {
+      $("theme-accent-picker").addEventListener("input", (e) => {
+        if (!themeDraft) themeDraft = activeThemeState();
+        themeDraft.accentColor = e.target.value.toUpperCase();
+        syncThemeCustomizerUi();
+        applyTheme(themeDraft.theme, false, themeDraft);
+      });
+    }
+    const handleSyncChange = () => {
+      if (!themeDraft) themeDraft = activeThemeState();
+      themeDraft.themeSync = $("theme-sync-select").value;
+      themeDraft.lightThemePref = $("theme-sync-light").value;
+      themeDraft.darkThemePref = $("theme-sync-dark").value;
+      syncThemeCustomizerUi();
+      applyTheme(themeDraft.theme, false, themeDraft);
+    };
+    if ($("theme-sync-select")) $("theme-sync-select").addEventListener("change", handleSyncChange);
+    if ($("theme-sync-light")) $("theme-sync-light").addEventListener("change", handleSyncChange);
+    if ($("theme-sync-dark")) $("theme-sync-dark").addEventListener("change", handleSyncChange);
+    if ($("theme-cancel-btn")) $("theme-cancel-btn").addEventListener("click", () => closeThemeOverlay(false));
+    if ($("theme-apply-btn")) $("theme-apply-btn").addEventListener("click", () => closeThemeOverlay(true));
+    if ($("theme-reset-btn")) {
+      $("theme-reset-btn").addEventListener("click", () => {
+        themeDraft = {
+          theme: "lark-dark",
+          syntaxTheme: "match",
+          accentColor: "match",
+          themeSync: "manual",
+          lightThemePref: "lark-light",
+          darkThemePref: "lark-dark",
+          customThemeJson: ""
+        };
+        syncThemeCustomizerUi();
+        renderThemeGrid();
+        applyTheme("lark-dark", false, themeDraft);
+      });
+    }
+    if ($("theme-import-btn") && $("theme-import-file")) {
+      $("theme-import-btn").addEventListener("click", () => $("theme-import-file").click());
+      $("theme-import-file").addEventListener("change", async (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!f) return;
+        try {
+          const text = await f.text();
+          const check = await api("POST", "/api/chromatic/theme/validate", { raw: text });
+          if (!themeDraft) themeDraft = activeThemeState();
+          themeDraft.theme = "custom";
+          themeDraft.themeSync = "manual";
+          themeDraft.customThemeJson = JSON.stringify(check.theme);
+          renderThemeGrid();
+          applyTheme("custom", false, themeDraft);
+          if (check.warnings && check.warnings.length) toast(check.warnings[0]);
+          else toast("Previewing custom theme \"" + check.theme.name + "\". Click Apply to save.");
+        } catch (err) {
+          toast(err.message || "Could not import custom theme JSON.");
+        }
+      });
+    }
+    if ($("theme-export-btn") && CHROMATIC) {
+      $("theme-export-btn").addEventListener("click", () => {
+        const res = CHROMATIC.resolveTheme(activeThemeState());
+        const out = {
+          schemaVersion: 1,
+          name: res.name,
+          author: res.author || "Lark",
+          mode: res.mode,
+          tokens: res.tokens
+        };
+        const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = (res.id || "lark-theme") + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      });
+    }
   }
 
   function cycleTheme(delta) {
     const list = themesForFilter(themeFilterMode());
-    const active = currentThemeId();
+    if (!list.length) return;
+    if (!themeDraft) themeDraft = activeThemeState();
+    const active = themeDraft.theme || currentThemeId();
     let idx = list.indexOf(active);
     if (idx < 0) idx = 0;
     const next = list[(idx + delta + list.length) % list.length];
-    applyTheme(next, true);
+    themeDraft.theme = next;
+    themeDraft.themeSync = "manual";
+    syncThemeCustomizerUi();
+    applyTheme(next, false, themeDraft);
   }
 
   function scratchOpen() {
@@ -798,6 +967,7 @@
       if (scratchSwitching) return;
       syncEditorIntoActiveScratch();
     });
+    if (window.LarkChromaticEditor) window.LarkChromaticEditor.setDocument(cmScratch, "ScratchPad.java");
     return cmScratch;
   }
 
@@ -1321,13 +1491,15 @@
   function renderScratchOut(text) {
     const pre = $("scratch-out");
     if (!pre) return;
-    const stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+    const nearBottom = pre.scrollTop === 0 || (pre.scrollHeight - pre.scrollTop - pre.clientHeight) < 80;
     if (!text) {
       pre.textContent = "Run this scratch — output stays here.";
       return;
     }
     pre.textContent = text;
-    if (stick) pre.scrollTop = pre.scrollHeight;
+    if (nearBottom || text.includes("— exited ")) {
+      pre.scrollTop = pre.scrollHeight;
+    }
   }
 
   function setScratchRunning(running, acceptsInput) {
@@ -1460,19 +1632,33 @@
     });
   }
 
+  function applyPanelScale(name, value) {
+    const v = Math.max(80, Math.min(140, Math.round(Number(value) || 100)));
+    document.documentElement.style.setProperty("--scale-" + name, String(v / 100));
+    try { localStorage.setItem("lark-panel-scale-" + name, String(v)); } catch (_) {}
+    if (!state.settings) state.settings = {};
+    const keyMap = { files: "scaleFiles", outline: "scaleOutline", console: "scaleConsole", assist: "scaleAssist" };
+    if (keyMap[name]) state.settings[keyMap[name]] = v;
+  }
+
   function applyDisplay(opts, save) {
     if (!state.settings) state.settings = {};
     let fontSize = Number(opts && opts.fontSize != null ? opts.fontSize : state.settings.fontSize || 14);
     let zoom = Number(opts && opts.zoom != null ? opts.zoom : state.settings.zoom || 100);
+    let uiFontSize = Number(opts && opts.uiFontSize != null ? opts.uiFontSize : (state.settings.uiFontSize || 16));
     if (!Number.isFinite(fontSize)) fontSize = 14;
     if (!Number.isFinite(zoom)) zoom = 100;
-    fontSize = Math.min(24, Math.max(11, Math.round(fontSize)));
+    if (!Number.isFinite(uiFontSize)) uiFontSize = 16;
+    fontSize = Math.min(40, Math.max(10, Math.round(fontSize)));
     zoom = Math.min(150, Math.max(80, Math.round(zoom / 5) * 5));
+    uiFontSize = Math.min(18, Math.max(12, Math.round(uiFontSize)));
     state.settings.fontSize = fontSize;
     state.settings.zoom = zoom;
+    state.settings.uiFontSize = uiFontSize;
     // Editor scale only — never CSS zoom on #workspace (that shifted trays and misaligned the caret).
     const px = editorFontPx(fontSize, zoom);
     document.documentElement.style.setProperty("--editor-font-size", px + "px");
+    document.documentElement.style.fontSize = uiFontSize + "px";
     document.documentElement.style.removeProperty("zoom");
     document.body.style.removeProperty("zoom");
     const workspace = $("workspace");
@@ -1480,15 +1666,10 @@
       workspace.style.removeProperty("zoom");
       workspace.style.removeProperty("transform");
     }
-    const fontSlider = $("setting-font");
-    const zoomSlider = $("setting-zoom");
-    if (fontSlider) fontSlider.value = String(fontSize);
-    if (zoomSlider) zoomSlider.value = String(zoom);
-    if ($("setting-font-out")) $("setting-font-out").textContent = String(fontSize);
-    if ($("setting-zoom-out")) $("setting-zoom-out").textContent = zoom + "%";
     refreshAllEditors();
     if (save) {
-      api("PUT", "/api/settings", { fontSize: fontSize, zoom: zoom }).catch((err) => toast(err.message));
+      api("PUT", "/api/settings", { fontSize: fontSize, zoom: zoom, uiFontSize: uiFontSize }).catch((err) => toast(err.message));
+      if (settingsView) settingsView.syncFromPayload({ values: state.settings });
     }
     const settingsPop = $("menu-settings");
     if (settingsPop && !settingsPop.hidden && $("settings")) placePopover(settingsPop, $("settings"));
@@ -1510,6 +1691,27 @@
     const trayOutlines = next.trayOutlines !== false;
     const autoSave = next.autoSave !== false;
     const formatOnSave = !!next.formatOnSave;
+    const breadcrumbs = next.breadcrumbs !== false;
+    const restoreLastSession = next.restoreLastSession !== false;
+    const uiDensity = ["compact", "comfortable", "spacious"].includes(next.uiDensity) ? next.uiDensity : "comfortable";
+    const editorLineHeight = ["tight", "balanced", "relaxed"].includes(next.editorLineHeight) ? next.editorLineHeight : "balanced";
+    const commentItalics = next.commentItalics !== false;
+    const paramItalics = !!next.paramItalics;
+    const rainbowBrackets = next.rainbowBrackets !== false;
+    const indentGuides = next.indentGuides !== false;
+    const stickyScroll = !!next.stickyScroll;
+    const relativeLineNumbers = !!next.relativeLineNumbers;
+    const whitespaceMode = ["none", "selection", "all"].includes(next.whitespaceMode) ? next.whitespaceMode : "selection";
+    const simplifyCompilerOutput = !!next.simplifyCompilerOutput;
+    const terminalShell = ["auto", "powershell", "pwsh", "cmd", "bash", "sh"].includes(next.terminalShell) ? next.terminalShell : "auto";
+    const terminalFontSize = Math.max(11, Math.min(22, Math.round(Number(next.terminalFontSize) || 13)));
+    const terminalScrollback = Math.max(500, Math.min(20000, Math.round(Number(next.terminalScrollback) || 5000)));
+    const terminalPrivateDefault = !!next.terminalPrivateDefault;
+    const defaultBuildMode = next.defaultBuildMode === "standard" ? "standard" : "smartbuild";
+    const defaultJvmArgs = typeof next.defaultJvmArgs === "string" ? next.defaultJvmArgs : "";
+    const shareDisplayName = typeof next.shareDisplayName === "string" ? next.shareDisplayName : "";
+    const shareBird = typeof next.shareBird === "string" && next.shareBird ? next.shareBird : "classic";
+    const shareShowPositions = next.shareShowPositions !== false;
 
     state.settings.fontFamily = family;
     state.settings.ligatures = ligatures;
@@ -1521,35 +1723,88 @@
     state.settings.autoSave = autoSave;
     state.settings.autoSaveDelayMs = delay;
     state.settings.formatOnSave = formatOnSave;
+    state.settings.breadcrumbs = breadcrumbs;
+    state.settings.restoreLastSession = restoreLastSession;
+    state.settings.uiDensity = uiDensity;
+    state.settings.editorLineHeight = editorLineHeight;
+    state.settings.commentItalics = commentItalics;
+    state.settings.paramItalics = paramItalics;
+    state.settings.rainbowBrackets = rainbowBrackets;
+    state.settings.indentGuides = indentGuides;
+    state.settings.stickyScroll = stickyScroll;
+    state.settings.relativeLineNumbers = relativeLineNumbers;
+    state.settings.whitespaceMode = whitespaceMode;
+    state.settings.simplifyCompilerOutput = simplifyCompilerOutput;
+    state.settings.terminalShell = terminalShell;
+    state.settings.terminalFontSize = terminalFontSize;
+    state.settings.terminalScrollback = terminalScrollback;
+    state.settings.terminalPrivateDefault = terminalPrivateDefault;
+    state.settings.defaultBuildMode = defaultBuildMode;
+    state.settings.defaultJvmArgs = defaultJvmArgs;
+    state.settings.shareDisplayName = shareDisplayName;
+    state.settings.shareBird = shareBird;
+    state.settings.shareShowPositions = shareShowPositions;
+    state.settings.intelEnabled = next.intelEnabled !== false;
+    state.settings.quickFixEnabled = next.quickFixEnabled !== false;
+    state.settings.quickFixStrength = ["conservative", "balanced", "aggressive"].includes(next.quickFixStrength)
+      ? next.quickFixStrength : "balanced";
+    state.settings.intelExplainEnabled = next.intelExplainEnabled !== false;
+    state.settings.intelLightbulbs = next.intelLightbulbs !== false;
+    state.settings.intelInlineDiagnostics = next.intelInlineDiagnostics !== false;
+    state.settings.intelPreviews = next.intelPreviews !== false;
+    state.settings.intelBackgroundValidation = next.intelBackgroundValidation !== false;
+    state.settings.intelQualitySuggestions = next.intelQualitySuggestions !== false;
+    state.settings.intelUnusedImports = next.intelUnusedImports !== false;
+    const intelDelay = Math.max(150, Math.min(2000, Number(next.intelDelayMs) || 450));
+    state.settings.intelDelayMs = intelDelay;
+    if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
     state.settings.minimapEnabled = !!next.minimapEnabled;
     state.settings.minimapWidth = [64, 96, 128].includes(Number(next.minimapWidth)) ? Number(next.minimapWidth) : 96;
     state.settings.minimapSide = next.minimapSide === "left" ? "left" : "right";
     state.settings.minimapSyntax = next.minimapSyntax !== false;
     state.settings.minimapMarkers = next.minimapMarkers !== false;
-    $("setting-minimap").checked = state.settings.minimapEnabled;
-    $("setting-minimap-width").value = state.settings.minimapWidth;
-    $("setting-minimap-side").value = state.settings.minimapSide;
-    $("setting-minimap-syntax").checked = state.settings.minimapSyntax;
-    $("setting-minimap-markers").checked = state.settings.minimapMarkers;
     for (const ed of [cm, cmB]) if (ed && ed._larkMinimap) ed._larkMinimap.configure(minimapOptions());
 
     document.documentElement.dataset.font = family;
     document.documentElement.style.setProperty("--mono", FONT_STACKS[family]);
     document.documentElement.style.setProperty("--font", FONT_STACKS[family]);
+    document.documentElement.style.setProperty("--terminal-font-size", terminalFontSize + "px");
     document.body.classList.toggle("no-ligatures", !ligatures);
     document.body.classList.toggle("tray-outlines", trayOutlines);
 
-    if ($("setting-font-family")) $("setting-font-family").value = family;
-    if ($("setting-ligatures")) $("setting-ligatures").checked = ligatures;
-    if ($("setting-indent-size")) $("setting-indent-size").value = String(indentSize);
-    if ($("setting-indent-tabs")) $("setting-indent-tabs").checked = indentWithTabs;
-    if ($("setting-line-wrap")) $("setting-line-wrap").checked = lineWrapping;
-    if ($("setting-line-numbers")) $("setting-line-numbers").checked = lineNumbers;
-    if ($("setting-tray-outlines")) $("setting-tray-outlines").checked = trayOutlines;
-    if ($("setting-autosave")) $("setting-autosave").checked = autoSave;
-    if ($("setting-autosave-delay")) $("setting-autosave-delay").value = String(delay);
-    if ($("setting-autosave-delay")) $("setting-autosave-delay").disabled = !autoSave;
-    if ($("setting-format-save")) $("setting-format-save").checked = formatOnSave;
+    if (opts && "scaleFiles" in opts) applyPanelScale("files", opts.scaleFiles);
+    if (opts && "scaleOutline" in opts) applyPanelScale("outline", opts.scaleOutline);
+    if (opts && "scaleConsole" in opts) applyPanelScale("console", opts.scaleConsole);
+    if (opts && "scaleAssist" in opts) applyPanelScale("assist", opts.scaleAssist);
+
+    try {
+      localStorage.setItem("lark-share-display-name", shareDisplayName);
+      localStorage.setItem("lark-share-show-positions", String(shareShowPositions));
+    } catch (_) {}
+    if (opts && "shareBird" in opts && window.LarkBirds?.save) {
+      window.LarkBirds.save(shareBird);
+    }
+    window.LarkShareEditing?.refreshPositions?.();
+
+    if ($("terminal-sensitive") && opts && "terminalPrivateDefault" in opts) {
+      $("terminal-sensitive").checked = terminalPrivateDefault;
+      if ($("terminal-input")) $("terminal-input").type = terminalPrivateDefault ? "password" : "text";
+    }
+    if (CHROMATIC) {
+      CHROMATIC.applyToDocument(document, activeThemeState());
+    }
+    if (window.LarkChromaticEditor) {
+      window.LarkChromaticEditor.configure({
+        rainbowBrackets,
+        indentGuides,
+        stickyScroll,
+        relativeLineNumbers,
+        whitespaceMode
+      }, [cm, cmB, cmScratch]);
+    }
+    syncConsoleOutputMode();
+    syncSmartBuildUi();
+    updateEditorBreadcrumbs(isVirtualTab(state.active) ? null : state.active, activeCm());
 
     if (cm) {
       const spaces = indentWithTabs ? "\t" : " ".repeat(indentSize);
@@ -1598,8 +1853,21 @@
         trayOutlines: trayOutlines,
         autoSave: autoSave,
         autoSaveDelayMs: delay,
-        formatOnSave: formatOnSave
+        formatOnSave: formatOnSave,
+        breadcrumbs: breadcrumbs,
+        restoreLastSession: restoreLastSession,
+        uiDensity: uiDensity,
+        editorLineHeight: editorLineHeight,
+        commentItalics: commentItalics,
+        paramItalics: paramItalics,
+        rainbowBrackets: rainbowBrackets,
+        indentGuides: indentGuides,
+        stickyScroll: stickyScroll,
+        relativeLineNumbers: relativeLineNumbers,
+        whitespaceMode: whitespaceMode,
+        simplifyCompilerOutput: simplifyCompilerOutput
       }).catch((err) => toast(err.message));
+      if (settingsView) settingsView.syncFromPayload({ values: state.settings });
     }
   }
 
@@ -1678,6 +1946,7 @@
       extraKeys: editorExtraKeys()
     });
     wireEditor(cm, "a");
+    if (window.LarkChromaticEditor) window.LarkChromaticEditor.attach(cm);
     cm.on("inputRead", (editor, change) => {
       if (suppress || !state.active || !change || !change.text) return;
       const typed = change.text.join("");
@@ -1693,6 +1962,7 @@
       if (suppress || !state.active) return;
       if (change.origin !== "+share") maybeExpandJavadoc(editor, change);
       const path = state.active;
+      if (window.LarkIntel) window.LarkIntel.bumpVersion(path);
       const file = fileByPath(path);
       if (file) file.content = cm.getValue();
       const wasDirty = state.dirty.has(path);
@@ -1710,7 +1980,14 @@
       $("status-cursor").textContent = "Ln " + (cursor.line + 1) + ", Col " + (cursor.ch + 1);
       updateSignatureHelp();
       updateBraceGuide(cm);
+      if (window.LarkQuickFixUI) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
     });
+    cm.on("scroll", () => {
+      if (window.LarkQuickFixUI) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+    });
+    if (window.LarkQuickFixUI) {
+      window.LarkQuickFixUI.bindEditorHover(cm, () => state.active, () => allProblems());
+    }
   }
 
   function enterBetweenBrackets(editor) {
@@ -1773,12 +2050,6 @@
       "Ctrl-F": "find",
       "Cmd-F": "find",
       "Ctrl-H": "replace",
-      "Cmd-Alt-F": "replace",
-      "Shift-Alt-F": () => beautifyActiveFile(),
-      "Ctrl-Alt-L": () => beautifyActiveFile(),
-      "Shift-Ctrl-L": () => openFlow(null, true),
-      "Shift-Cmd-L": () => openFlow(null, true),
-      "Cmd-Alt-L": () => beautifyActiveFile(),
       "Ctrl-Space": (editor) => CodeMirror.showHint(editor, completeHintFull, {
         completeSingle: false,
         closeOnUnfocus: true
@@ -1786,30 +2057,18 @@
       "Cmd-Space": (editor) => CodeMirror.showHint(editor, completeHintFull, {
         completeSingle: false,
         closeOnUnfocus: true
-      }),
-      "F12": () => goToDefinition().catch((e) => toast(e.message)),
-      "Shift-F12": () => findUsagesAtCursor().catch((e) => toast(e.message)),
-      "F2": () => renameSymbol().catch((e) => toast(e.message)),
-      "F5": () => startDebug().catch((e) => toast(e.message)),
-      "Ctrl-D": () => renameInFileMulti(),
-      "Cmd-D": () => renameInFileMulti(),
-      "Ctrl-M": () => jumpMatchingBrace(),
-      "Cmd-M": () => jumpMatchingBrace(),
-      "Shift-Ctrl-F": () => openProjectSearch(),
-      "Shift-Cmd-F": () => openProjectSearch(),
-      "Ctrl-Alt-M": () => extractMethodAtSelection().catch((e) => toast(e.message)),
-      "Cmd-Alt-M": () => extractMethodAtSelection().catch((e) => toast(e.message)),
-      "Ctrl-Alt-V": () => introduceVarAtSelection().catch((e) => toast(e.message)),
-      "Cmd-Alt-V": () => introduceVarAtSelection().catch((e) => toast(e.message)),
-      "Ctrl-Alt-B": () => toggleBookmark(activeCm(), activePath()),
-      "Alt-PageDown": () => cycleBookmark(1),
-      "Alt-PageUp": () => cycleBookmark(-1)
+      })
     };
   }
 
   function wireEditor(editor, which) {
     if (!editor || editor._larkWired) return;
     editor._larkWired = true;
+    editor.on("keydown", (_ed, event) => {
+      if (window.LarkCommands && window.LarkCommands.dispatchKeyEvent(event)) {
+        event.codemirrorIgnore = true;
+      }
+    });
     editor.on("changes", () => window.LarkFlow?.changed());
     editor.on("beforeChange", (ed, change) => {
       if (suppress) return;
@@ -1836,7 +2095,10 @@
         paintBookmarks(path, editor);
       }, 400));
     });
-    editor.on("cursorActivity", () => window.LarkFlow?.cursor());
+    editor.on("cursorActivity", () => {
+      window.LarkFlow?.cursor();
+      if (which === "a") updateEditorBreadcrumbs(state.active, editor);
+    });
     editor.on("gutterClick", (ed, line, gutter, event) => {
       if (event && event.button !== 0) return;
       if (event && event.target && event.target.closest && event.target.closest(".bookmark-marker")) return;
@@ -1864,7 +2126,7 @@
   }
 
   function pushRecent(path) {
-    if (!path) return;
+    if (!path || isVirtualTab(path)) return;
     state.recent = [path].concat(state.recent.filter((p) => p !== path)).slice(0, 24);
     try { localStorage.setItem("lark-recent-files", JSON.stringify(state.recent)); } catch (e) {}
   }
@@ -2459,6 +2721,7 @@
   const watcherOwnWrites = new Map();
   let lastWatcherWritePrune = 0;
   async function saveFile(path, fromAutosave) {
+    if (!path || path === "lark://settings") return;
     const projectId = state.project && state.project.id;
     if (!projectId) return;
     const key = projectId + "\0" + path;
@@ -2956,22 +3219,75 @@
     toast("Moved to " + (destDir || "(project root)"));
   }
 
+  function openSettingsTab(opts) {
+    const options = opts || {};
+    closePopovers();
+    if (state.active && !isVirtualTab(state.active)) {
+      lastSourceTabBeforeSettings = state.active;
+    }
+    flushBookmarkTimer(cm, state.active);
+    hideWelcome();
+    $("empty").hidden = true;
+    if ($("editors-row")) $("editors-row").hidden = false;
+    $("editor").hidden = true;
+    for (const ed of [cm, cmB]) if (ed && ed._larkMinimap) ed._larkMinimap.cancel();
+    if (!state.open.includes(SETTINGS_TAB)) {
+      state.open.push(SETTINGS_TAB);
+    }
+    state.active = SETTINGS_TAB;
+    focusedEditor = "a";
+    const sv = $("settings-view");
+    if (sv) sv.hidden = false;
+    renderTabs();
+    renderStructure();
+    updateEditorBreadcrumbs(null, null);
+    if ($("status-path")) $("status-path").textContent = "Settings";
+    if ($("status-cursor")) $("status-cursor").textContent = "";
+    document.title = state.project ? ("Lark — " + state.project.name + " · Settings") : "Lark — Settings";
+    if (settingsView && sv) {
+      settingsView.open(sv, {
+        category: options.category,
+        query: options.query,
+        focusSearch: options.focusSearch !== false
+      });
+    }
+  }
+
+  function closeSettingsTab() {
+    if (!state.open.includes(SETTINGS_TAB) && state.active !== SETTINGS_TAB) return;
+    closeTab(SETTINGS_TAB);
+  }
+
   function renderTabs() {
     const box = $("tabs");
     box.replaceChildren();
     state.open.forEach((path, index) => {
+      const isSettings = isVirtualTab(path);
       const tab = document.createElement("div");
-      tab.className = "tab" + (path === state.active ? " on" : "");
+      tab.className = "tab" + (path === state.active ? " on" : "") + (isSettings ? " is-virtual" : "");
       tab.draggable = true;
       tab.dataset.path = path;
       tab.dataset.index = String(index);
       const label = document.createElement("button");
       label.type = "button";
       label.className = "tab-name";
-      label.textContent = path.slice(path.lastIndexOf("/") + 1);
+      if (isSettings) {
+        const ico = document.createElement("span");
+        ico.className = "tab-vicon";
+        ico.setAttribute("aria-hidden", "true");
+        ico.innerHTML = workspaceCtrl ? workspaceCtrl.iconSvg("settings") : "";
+        const txt = document.createElement("span");
+        txt.textContent = "Settings";
+        label.append(ico, txt);
+      } else {
+        label.textContent = path.slice(path.lastIndexOf("/") + 1);
+      }
       // The whole tab, including its padding and error marker, selects the file.
-      tab.addEventListener("click", () => openPath(path));
-      if (state.problems.some((problem) => problem.file === path && problem.severity === "error")) {
+      tab.addEventListener("click", () => {
+        if (isSettings) openSettingsTab({ focusSearch: false });
+        else openPath(path);
+      });
+      if (!isSettings && state.problems.some((problem) => problem.file === path && problem.severity === "error")) {
         const dot = document.createElement("span");
         dot.className = "dot";
         label.prepend(dot);
@@ -2980,7 +3296,7 @@
       close.type = "button";
       close.className = "close";
       close.textContent = "×";
-      close.setAttribute("aria-label", "Close " + path);
+      close.setAttribute("aria-label", isSettings ? "Close Settings" : ("Close " + path));
       close.draggable = false;
       close.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -2989,6 +3305,10 @@
       close.addEventListener("mousedown", (event) => event.stopPropagation());
       tab.addEventListener("auxclick", (event) => {
         if (event.button === 1) closeTab(path);
+      });
+      tab.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        workspaceCtrl?.openTabContextMenu(path, event.clientX, event.clientY);
       });
       tab.addEventListener("dragstart", (event) => {
         if (event.target && event.target.closest && event.target.closest(".close")) {
@@ -3045,35 +3365,86 @@
   }
 
   function closeTab(path) {
+    if (!path) return;
+    if (isVirtualTab(path)) {
+      if (settingsView) settingsView.flushPending();
+      if ($("settings-view")) $("settings-view").hidden = true;
+      state.open = state.open.filter((item) => item !== path);
+      if (state.active === path) {
+        const candidate = (lastSourceTabBeforeSettings && state.open.includes(lastSourceTabBeforeSettings))
+          ? lastSourceTabBeforeSettings
+          : (state.open[state.open.length - 1] || null);
+        state.active = candidate;
+        if (candidate && isVirtualTab(candidate)) openSettingsTab({ focusSearch: false });
+        else if (candidate) {
+          openPath(candidate);
+          requestAnimationFrame(() => { if (cm) cm.focus(); });
+        } else if (state.project) {
+          showEmpty();
+        } else {
+          showWelcome();
+        }
+      }
+      renderTabs();
+      return;
+    }
     saveFile(path);
+    if (!state.closedTabs) state.closedTabs = [];
+    if (fileByPath(path)) {
+      state.closedTabs = [path, ...state.closedTabs.filter((x) => x !== path)].slice(0, 15);
+    }
     state.open = state.open.filter((item) => item !== path);
     if (state.active === path) {
       state.active = state.open[state.open.length - 1] || null;
-      if (state.active) openPath(state.active);
+      if (state.active && isVirtualTab(state.active)) openSettingsTab({ focusSearch: false });
+      else if (state.active) openPath(state.active);
       else showEmpty();
     }
     renderTabs();
   }
 
+  function activeSymbolName(path, editor) {
+    const file = path ? fileByPath(path) : null;
+    if (!file || !file.path.endsWith(".java")) return "";
+    const symbols = (parsedFile(file).symbols || []);
+    if (!symbols.length) return "";
+    const curLine = editor && editor.getCursor ? editor.getCursor().line + 1 : 1;
+    let best = "";
+    for (const s of symbols) {
+      if (s.line <= curLine) {
+        best = s.kind === "method" || s.kind === "ctor" ? s.name + "()" : s.name;
+      }
+    }
+    return best;
+  }
+
+  function updateEditorBreadcrumbs(path, editor) {
+    workspaceCtrl?.renderBreadcrumbs(path, activeSymbolName(path, editor));
+  }
+
   function showEmpty() {
     hideWelcome();
+    if ($("settings-view")) $("settings-view").hidden = true;
     $("empty").hidden = false;
     if ($("editors-row")) $("editors-row").hidden = true;
     $("editor").hidden = true;
     for (const ed of [cm, cmB]) if (ed && ed._larkMinimap) ed._larkMinimap.cancel();
     renderStructure();
+    updateEditorBreadcrumbs(null, null);
     $("status-path").textContent = state.project ? state.project.name : "Lark";
   }
 
   function showWelcome() {
     const welcome = $("welcome");
     if (!welcome) return;
+    if ($("settings-view")) $("settings-view").hidden = true;
     $("empty").hidden = true;
     if ($("editors-row")) $("editors-row").hidden = true;
     $("editor").hidden = true;
     for (const ed of [cm, cmB]) if (ed && ed._larkMinimap) ed._larkMinimap.cancel();
     welcome.hidden = false;
     state.active = null;
+    updateEditorBreadcrumbs(null, null);
     renderTabs();
     renderWelcomeRecent();
     $("status-path").textContent = "Welcome";
@@ -3184,15 +3555,23 @@
 
   let openPathRevision = 0;
   function openPath(path, opts) {
+    if (isVirtualTab(path)) {
+      openSettingsTab(opts || {});
+      return;
+    }
     const file = fileByPath(path);
     if (!file) return;
     const previousEditor = opts && opts.side === "b" && state.split ? cmB : cm;
     const previousPath = opts && opts.side === "b" && state.split ? state.activeB : state.active;
     flushBookmarkTimer(previousEditor, previousPath);
+    if (settingsView && isVirtualTab(state.active) && !(opts && opts.side === "b" && state.split)) {
+      settingsView.flushPending();
+    }
     const editorWasHidden = $("editor").hidden || ($("editors-row") && $("editors-row").hidden);
     hideWelcome();
     ensureEditor();
     const intoB = opts && opts.side === "b" && state.split;
+    if (!intoB && $("settings-view")) $("settings-view").hidden = true;
     if (!state.open.includes(path)) state.open.push(path);
     if (intoB) state.activeB = path;
     else {
@@ -3227,6 +3606,7 @@
     $("editor").hidden = false;
     const mode = modeFor(path);
     if (target.getOption("mode") !== mode) target.setOption("mode", mode);
+    if (window.LarkChromaticEditor) window.LarkChromaticEditor.setDocument(target, path);
     if (editorWasHidden || intoB) target.refresh();
     paintBreakpoints(path, target);
     paintBookmarks(path, target);
@@ -3249,6 +3629,7 @@
       if (!currentFile) return;
       const pkg = path.endsWith(".java") ? parsedFile(currentFile).pkg : "";
       $("status-path").textContent = (pkg ? "package " + pkg + "  ·  " : "") + crumbs;
+      updateEditorBreadcrumbs(path, target);
       refreshLocalProblems();
       markErrors();
       updateSignatureHelp();
@@ -3275,6 +3656,7 @@
       extraKeys: editorExtraKeys()
     });
     wireEditor(cmB, "b");
+    if (window.LarkChromaticEditor) window.LarkChromaticEditor.attach(cmB);
     cmB.on("change", (editor) => {
       if (suppress || !state.activeB) return;
       const path = state.activeB;
@@ -3363,21 +3745,86 @@
     }, 250);
   }
 
+  function collectJavaOverlays() {
+    const overlays = {};
+    state.files.forEach((file) => {
+      if (isVirtualTab(file.path) || !file.path.endsWith(".java")) return;
+      const doc = docs.get(file.path);
+      const text = doc ? doc.getValue() : file.content;
+      if (typeof text === "string" && text.length <= 400000) overlays[file.path] = text;
+    });
+    return overlays;
+  }
+
   function scheduleCompileCheck() {
     if (sharedGuest || window.LarkShareEditing?.active(state.active)) return;
     if ((fileByPath(state.active)?.content || "").length > 400000) return;
     ++state.checkSeq;
     if (state.checkTimer) clearTimeout(state.checkTimer);
+    if (window.LarkIntel && (!state.settings || state.settings.intelEnabled !== false)) {
+      const delay = (state.settings && Number(state.settings.intelDelayMs)) || 450;
+      window.LarkIntel.scheduleAnalyze(delay, (signal) => {
+        runCompileCheck(signal).catch(() => {});
+      });
+      return;
+    }
     state.checkTimer = setTimeout(() => {
       state.checkTimer = null;
       runCompileCheck().catch(() => {});
     }, 1100);
   }
 
-  async function runCompileCheck() {
+  async function runCompileCheck(signal) {
     if (!state.project) return;
     const project = state.project.id;
     const seq = ++state.checkSeq;
+    const useIntel = window.LarkIntel && (!state.settings || state.settings.intelEnabled !== false);
+
+    if (useIntel) {
+      try {
+        const version = window.LarkIntel.currentVersion();
+        const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+        const res = await netFetch("/api/intel/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Lark": "1" },
+          body: JSON.stringify({ project, overlays: collectJavaOverlays(), version }),
+          signal
+        });
+        const data = await res.json().catch(() => ({ ok: false, error: "Analyze response was not valid JSON." }));
+        if (!res.ok || !data.ok) throw new Error(data.error || "Analyze failed");
+        if (seq !== state.checkSeq || !state.project || state.project.id !== project) return;
+        state.intelActive = true;
+        state.compileProblems = data.problems || [];
+        state.markProblems = state.compileProblems;
+        state.problems = (state.problems || []).filter((p) => p.severity !== "error" && p.severity !== "warning");
+        if (state.active) {
+          window.LarkIntel.Dismissals.reconcileFile(project, state.active, state.compileProblems);
+          window.LarkIntel.FailedFixes.reconcileFile(project, state.active, state.compileProblems);
+        }
+        refreshLocalProblems();
+        renderProblems();
+        markErrors();
+        if (window.LarkChromaticEditor && Array.isArray(data.semanticLegend) && data.semanticTokens) {
+          if (cm && state.active && data.semanticTokens[state.active]) {
+            window.LarkChromaticEditor.applySemanticTokens(cm, state.active, version, data.semanticLegend, data.semanticTokens[state.active]);
+          }
+          if (cmB && state.activeB && data.semanticTokens[state.activeB]) {
+            window.LarkChromaticEditor.applySemanticTokens(cmB, state.activeB, version, data.semanticLegend, data.semanticTokens[state.activeB]);
+          }
+        }
+        if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+        const errCount = state.compileProblems.filter((p) => p.severity === "error").length;
+        if ($("status-check")) {
+          $("status-check").textContent = data.clean ? "Compiles" : (errCount ? errCount + " error" + (errCount === 1 ? "" : "s") : "Warnings");
+          $("status-check").dataset.state = data.clean ? "ok" : (errCount ? "err" : "warn");
+        }
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        state.intelActive = false;
+      }
+    }
+
     await flushSaves(true);
     if ([...state.dirty].some(path => fileByPath(path)?.externalConflict)) return;
     if (seq !== state.checkSeq || !state.project || state.project.id !== project) return;
@@ -3390,6 +3837,7 @@
       state.problems = (state.problems || []).filter((p) => p.severity !== "error" && p.severity !== "warning");
       renderProblems();
       markErrors();
+      if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
       const errCount = state.compileProblems.filter((p) => p.severity === "error").length;
       if ($("status-check")) {
         $("status-check").textContent = data.clean ? "Compiles" : (errCount ? errCount + " error" + (errCount === 1 ? "" : "s") : "Warnings");
@@ -3407,6 +3855,10 @@
   function openProjectSearch() {
     if (!$("modal").hidden) return;
     closePopovers();
+    if (workspaceCtrl) {
+      workspaceCtrl.setActivity("search", false);
+      return;
+    }
     const box = $("search-panel");
     if (!box) return openPalette("open");
     box.hidden = false;
@@ -3624,6 +4076,7 @@
   }
 
   function toggleSplit() {
+    closePopovers();
     if (state.split) setSplit(false, "a");
     else setSplit(true);
   }
@@ -3760,6 +4213,10 @@
     const box = $("structure-list");
     if (!box) return;
     box.replaceChildren();
+    if (isVirtualTab(state.active)) {
+      box.appendChild(note("Settings tab active."));
+      return;
+    }
     const file = state.active ? fileByPath(state.active) : null;
     if (file && file.content.length > 400000) {
       box.appendChild(note("Large-file mode: background analysis and formatting paused."));
@@ -3823,7 +4280,9 @@
     found.forEach((name) => {
       const opt = document.createElement("option");
       opt.value = name;
-      opt.textContent = name;
+      const shortName = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : name;
+      opt.textContent = shortName + ".java";
+      opt.title = name;
       select.appendChild(opt);
     });
     select.value = current && found.includes(current) ? current : found[0];
@@ -4043,6 +4502,7 @@
     state.open = [];
     state.active = null;
     state.selected = null;
+    if ($("settings-view")) $("settings-view").hidden = true;
     state.problems = [];
     state.markProblems = [];
     state.runConfigs = data.project.runConfigs || [];
@@ -4059,6 +4519,11 @@
     location.hash = encodeURIComponent(id);
     document.title = "Lark — " + data.project.name;
     $("path-note").textContent = data.project.path;
+    if ($("args") && (!$("args").value || $("args").dataset.fromDefault === "1")) {
+      $("args").value = (state.settings && state.settings.defaultJvmArgs) || "";
+      $("args").dataset.fromDefault = "1";
+    }
+    syncSmartBuildUi();
     renderProjects();
     renderTree();
     renderBookmarks();
@@ -4104,6 +4569,17 @@
     if (kind === "interface") return head + "public interface " + name + " {\n}\n";
     if (kind === "record") return head + "public record " + name + "() {\n}\n";
     if (kind === "enum") return head + "public enum " + name + " {\n}\n";
+    if (/^main$/i.test(String(name || "").trim())) {
+      const indent = (state.settings && state.settings.indentWithTabs)
+        ? "\t"
+        : " ".repeat((state.settings && Number(state.settings.indentSize)) || 4);
+      return head
+        + "public class " + name + " {\n"
+        + indent + "public static void main(String[] args) {\n"
+        + indent + indent + "\n"
+        + indent + "}\n"
+        + "}\n";
+    }
     return head + "public class " + name + " {\n}\n";
   }
 
@@ -4884,6 +5360,14 @@
       if (!state.dirs.includes(acc)) state.dirs.push(acc);
     });
     openPath(path);
+    if (cm && state.active === path && typeof content === "string" && content.includes("public static void main(String[] args)")) {
+      const lines = content.split("\n");
+      const mainLine = lines.findIndex((ln) => ln.includes("public static void main(String[] args)"));
+      if (mainLine >= 0 && mainLine + 1 < lines.length) {
+        cm.setCursor({ line: mainLine + 1, ch: lines[mainLine + 1].length });
+        cm.focus();
+      }
+    }
     renderMains();
     } finally { projectMutationDepth--; }
   }
@@ -5165,6 +5649,278 @@
     modalResolve = null;
   }
 
+  function smartBuildMode() {
+    if (state.project && (state.project.buildMode === "standard" || state.project.buildMode === "smartbuild")) {
+      return state.project.buildMode;
+    }
+    return (state.settings && state.settings.defaultBuildMode === "standard") ? "standard" : "smartbuild";
+  }
+
+  function syncSmartBuildUi() {
+    const mode = smartBuildMode();
+    const isStd = mode === "standard";
+    const toggleBtn = $("sb-mode-toggle");
+    if (toggleBtn) {
+      toggleBtn.textContent = isStd ? "Mode: Standard Java" : "Mode: Auto Build";
+      toggleBtn.classList.toggle("is-active", !isStd);
+    }
+    const pill = $("sb-mode-pill");
+    if (pill) {
+      pill.textContent = isStd ? "Standard Java" : "Auto Build";
+      pill.classList.toggle("is-standard", isStd);
+      pill.title = isStd
+        ? "Standard Java Mode (strict javac filename/package rules). Click to switch to Auto Build."
+        : "Auto Build Mode (virtual normalization & safe class splitting). Click to toggle.";
+    }
+  }
+
+  function hideSmartBuildNotice() {
+    const bar = $("sb-notice-bar");
+    if (!bar) return;
+    bar.hidden = true;
+    bar.classList.remove("is-error");
+    if ($("sb-run-last-good")) $("sb-run-last-good").hidden = true;
+    if ($("sb-verify-quick")) $("sb-verify-quick").hidden = true;
+    if ($("sb-export-quick")) $("sb-export-quick").hidden = true;
+  }
+
+  function renderSmartBuildNotices({ notices = [], ok = true, category = "NONE", lastGood = null } = {}) {
+    const bar = $("sb-notice-bar");
+    const textEl = $("sb-notice-text");
+    if (!bar || !textEl) return;
+    const list = Array.isArray(notices) ? notices : [];
+    const showLastGood = !ok && lastGood && lastGood.available;
+    const showVerify = !ok && category && category !== "CODE_ERROR" && category !== "NONE";
+    const showExport = list.length > 0;
+    if (!list.length && !showLastGood && !showVerify) {
+      hideSmartBuildNotice();
+      return;
+    }
+    const parts = [];
+    if (!ok && category && category !== "CODE_ERROR" && category !== "NONE") {
+      parts.push("[" + category + "] Build issue is environment/configuration related.");
+    }
+    if (list.length) {
+      parts.push(list[0].message + (list.length > 1 ? " (+" + (list.length - 1) + " more)" : ""));
+    } else if (showLastGood) {
+      parts.push("Current code did not compile. You can still run your previous working build manually.");
+    }
+    textEl.textContent = parts.join(" · ");
+    bar.classList.toggle("is-error", !ok);
+    bar.hidden = false;
+    if ($("sb-run-last-good")) {
+      $("sb-run-last-good").hidden = !showLastGood;
+      $("sb-run-last-good").textContent = showLastGood && lastGood.mainClass
+        ? ("Run last working (" + lastGood.mainClass + ")")
+        : "Run last working build";
+    }
+    if ($("sb-verify-quick")) $("sb-verify-quick").hidden = !showVerify;
+    if ($("sb-export-quick")) $("sb-export-quick").hidden = !showExport;
+  }
+
+  async function runSmartBuild({ clean = false, compileOnly = true, useLastGood = false } = {}) {
+    if (!state.project) return toast("Open a project first.");
+    renderMains();
+    hideSmartBuildNotice();
+    const mainClass = $("main-class") ? $("main-class").value : "";
+    setRunning(true, false);
+    showConsoleTab("output");
+    setConsoleOpen(true);
+    try {
+      const data = await api("POST", "/api/run", {
+        project: state.project.id,
+        mainClass,
+        args: $("args") ? $("args").value : "",
+        stdin: $("stdin") ? $("stdin").value : "",
+        overlays: collectJavaOverlays(),
+        mode: smartBuildMode(),
+        clean: !!clean,
+        compileOnly: !!compileOnly,
+        useLastGood: !!useLastGood
+      });
+      poll(data.id);
+    } catch (err) {
+      setRunning(false);
+      toast(err.message);
+    }
+  }
+
+  async function toggleBuildMode() {
+    if (!state.project) return toast("Open a project first.");
+    const next = smartBuildMode() === "smartbuild" ? "standard" : "smartbuild";
+    await api("PUT", "/api/projects/" + encodeURIComponent(state.project.id), { buildMode: next });
+    state.project.buildMode = next;
+    syncSmartBuildUi();
+    toast(next === "smartbuild"
+      ? "Switched project to Auto Build Mode."
+      : "Switched project to Standard Java Mode (strict javac rules).");
+    runCompileCheck().catch(() => {});
+  }
+
+  function closeSmartBuildModal() {
+    if ($("sb-modal")) $("sb-modal").hidden = true;
+  }
+
+  function openSmartBuildModal({ title, sub, bodyEl, primaryText, onPrimary, secondaryText, onSecondary }) {
+    const modal = $("sb-modal");
+    if (!modal) return;
+    $("sb-modal-title").textContent = title || "Lark Build";
+    $("sb-modal-sub").textContent = sub || "";
+    const body = $("sb-modal-body");
+    body.replaceChildren();
+    if (bodyEl) body.appendChild(bodyEl);
+    const prim = $("sb-modal-primary");
+    if (primaryText && onPrimary) {
+      prim.hidden = false;
+      prim.textContent = primaryText;
+      prim.onclick = () => Promise.resolve(onPrimary()).catch((e) => toast(e.message));
+    } else {
+      prim.hidden = true;
+      prim.onclick = null;
+    }
+    const sec = $("sb-modal-secondary");
+    if (secondaryText && onSecondary) {
+      sec.hidden = false;
+      sec.textContent = secondaryText;
+      sec.onclick = () => Promise.resolve(onSecondary()).catch((e) => toast(e.message));
+    } else {
+      sec.hidden = true;
+      sec.onclick = null;
+    }
+    modal.hidden = false;
+  }
+
+  async function openVerifyModal() {
+    if (!state.project) return toast("Open a project first.");
+    const loading = document.createElement("p");
+    loading.className = "muted";
+    loading.textContent = "Running 10-stage Lark Verify diagnostics…";
+    openSmartBuildModal({
+      title: "Lark Verify",
+      sub: state.project.name + " · " + smartBuildMode(),
+      bodyEl: loading
+    });
+    const res = await api("POST", "/api/smartbuild/verify", {
+      project: state.project.id,
+      mode: smartBuildMode(),
+      mainClass: $("main-class") ? $("main-class").value : "",
+      overlays: collectJavaOverlays()
+    });
+    const rep = res.report || {};
+    const wrap = document.createElement("div");
+    wrap.style.display = "flex";
+    wrap.style.flexDirection = "column";
+    wrap.style.gap = "8px";
+    const summary = document.createElement("p");
+    summary.style.fontWeight = "600";
+    summary.textContent = rep.summary || (rep.overallOk ? "Verified cleanly." : "Verification found issues.");
+    wrap.appendChild(summary);
+    (rep.stages || []).forEach((st) => {
+      const row = document.createElement("div");
+      row.className = "sb-stage-row";
+      const badge = document.createElement("span");
+      badge.className = "sb-badge " + (st.ok ? "ok" : (st.skipped ? "skip" : "fail"));
+      badge.textContent = st.ok ? "Pass" : (st.skipped ? "Skip" : "Fail");
+      const info = document.createElement("div");
+      const ttl = document.createElement("div");
+      ttl.style.fontWeight = "600";
+      ttl.textContent = st.title + (st.category && st.category !== "NONE" ? (" [" + st.category + "]") : "");
+      const det = document.createElement("div");
+      det.style.color = "var(--muted)";
+      det.textContent = st.detail || "";
+      info.append(ttl, det);
+      if (!st.ok && st.actionHint) {
+        const hint = document.createElement("div");
+        hint.style.marginTop = "3px";
+        hint.textContent = "Next step: " + st.actionHint;
+        info.appendChild(hint);
+      }
+      row.append(badge, info);
+      wrap.appendChild(row);
+    });
+    openSmartBuildModal({
+      title: "Lark Verify — " + (rep.overallOk ? "Healthy" : (rep.primaryCategory || "Attention needed")),
+      sub: state.project.name + " · Mode: " + (smartBuildMode() === "standard" ? "Standard Java" : "Auto Build") + " · Engine: " + (res.engine === "smartbuild" ? "Auto" : (res.engine || "Auto")),
+      bodyEl: wrap,
+      secondaryText: "Copy report",
+      onSecondary: async () => {
+        await navigator.clipboard.writeText(rep.copyableReport || rep.summary || "");
+        toast("Copied redacted Lark Verify report.");
+      },
+      primaryText: "Re-run Verify",
+      onPrimary: () => openVerifyModal()
+    });
+  }
+
+  async function openExportStandardModal() {
+    if (!state.project) return toast("Open a project first.");
+    const preview = await api("POST", "/api/smartbuild/export", {
+      project: state.project.id,
+      overlays: collectJavaOverlays(),
+      previewOnly: true
+    });
+    const wrap = document.createElement("div");
+    wrap.style.display = "flex";
+    wrap.style.flexDirection = "column";
+    wrap.style.gap = "10px";
+    const intro = document.createElement("p");
+    intro.className = "path-note";
+    intro.textContent = "Exports a standard javac-compatible copy without altering your original project files.";
+    const destLabel = document.createElement("label");
+    destLabel.textContent = "Destination folder";
+    destLabel.style.display = "flex";
+    destLabel.style.flexDirection = "column";
+    destLabel.style.gap = "4px";
+    const destInput = document.createElement("input");
+    destInput.type = "text";
+    destInput.value = preview.destinationDir || "";
+    destInput.spellcheck = false;
+    destLabel.appendChild(destInput);
+    wrap.append(intro, destLabel);
+
+    const actions = preview.actions || [];
+    if (actions.length) {
+      const table = document.createElement("table");
+      table.className = "sb-export-table";
+      table.innerHTML = "<thead><tr><th>Original</th><th>Standard Export</th><th>Action</th></tr></thead><tbody></tbody>";
+      const tbody = table.querySelector("tbody");
+      actions.forEach((act) => {
+        const tr = document.createElement("tr");
+        [act.originalPath, act.exportedPath, act.action].forEach((val) => {
+          const td = document.createElement("td");
+          td.textContent = val || "";
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      wrap.appendChild(table);
+    }
+
+    const resultNote = document.createElement("p");
+    resultNote.className = "path-note";
+    wrap.appendChild(resultNote);
+
+    openSmartBuildModal({
+      title: "Export as Standard Java Project",
+      sub: state.project.name,
+      bodyEl: wrap,
+      primaryText: "Export & Verify with javac",
+      onPrimary: async () => {
+        const out = await api("POST", "/api/smartbuild/export", {
+          project: state.project.id,
+          destinationDir: destInput.value.trim(),
+          overlays: collectJavaOverlays(),
+          verifyWithJavac: true,
+          previewOnly: false
+        });
+        resultNote.textContent = (out.verifyMessage || "Export complete.") + " (" + out.destinationDir + ")";
+        toast(out.cleanJavacVerified
+          ? "Exported & verified clean standard javac build!"
+          : "Exported standard Java copy.");
+      }
+    });
+  }
+
   async function run() {
     if (!state.project) return toast("Create a project first.");
     if (state.job && !state.job.done) {
@@ -5174,15 +5930,19 @@
     if (sharedGuest) return runSharedCopy();
     await flushSaves();
     renderMains();
+    hideSmartBuildNotice();
     const mainClass = $("main-class").value;
     setRunning(true, false);
     showConsoleTab("output");
+    setConsoleOpen(true);
     try {
       const data = await api("POST", "/api/run", {
         project: state.project.id,
         mainClass: mainClass,
         args: $("args").value,
-        stdin: $("stdin").value
+        stdin: $("stdin").value,
+        overlays: collectJavaOverlays(),
+        mode: smartBuildMode()
       });
       poll(data.id);
     } catch (err) {
@@ -5201,11 +5961,13 @@
     }
     setRunning(true, false);
     showConsoleTab("output");
+    setConsoleOpen(true);
     try {
       if (window.LarkShareEditing?.sessionActive()) await window.LarkShareEditing.flush();
       const files = [];
       for (const file of state.files) {
-        const res = await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json", "X-Lark": "1" }, body: JSON.stringify({ action: "source", path: file.path }) });
+        const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+        const res = await netFetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json", "X-Lark": "1" }, body: JSON.stringify({ action: "source", path: file.path }) });
         const data = await res.json().catch(() => ({ ok: false }));
         if (!res.ok || !data.ok) throw new Error(data.error || "Couldn't download the shared source to run it.");
         file.content = data.content || "";
@@ -5225,6 +5987,8 @@
   function isDialogTyping() {
     const modal = $("modal");
     if (modal && !modal.hidden) return true;
+    const sbModal = $("sb-modal");
+    if (sbModal && !sbModal.hidden) return true;
     const welcome = $("welcome");
     if (welcome && !welcome.hidden) return true;
     const el = document.activeElement;
@@ -5279,7 +6043,14 @@
   }
 
   function setRunning(running, acceptsInput) {
-    $("run").textContent = running ? "Stop" : "Run";
+    const runBtn = $("run");
+    const runLabel = runBtn ? runBtn.querySelector(".run-label") : null;
+    if (runLabel) runLabel.textContent = running ? "Stop" : "Run";
+    else if (runBtn) runBtn.textContent = running ? "Stop" : "Run";
+    if (runBtn) {
+      runBtn.classList.toggle("is-running", !!running);
+      runBtn.title = running ? "Stop execution (F6)" : "Run project (F5)";
+    }
     const reply = $("console-reply");
     if (!reply) return;
     const show = !!(running && acceptsInput);
@@ -5326,15 +6097,29 @@
       state.job = job;
       renderConsole(job.output || "");
       state.problems = job.problems || [];
-      if (job.done) {
-        const hasErr = state.problems.some((problem) => problem.severity === "error");
+      const compiledCleanly = (job.phase === "run" || job.done) && !state.problems.some((problem) => problem.severity === "error");
+      if (compiledCleanly && state.compileProblems.some((problem) => problem.severity === "error")) {
         // Successful compile+run means any prior live-check reds are stale.
-        if (!hasErr) state.compileProblems = [];
+        state.compileProblems = state.compileProblems.filter((problem) => problem.severity !== "error");
+        state.markProblems = state.problems;
+        markErrors();
+      }
+      if ((job.done || job.phase === "run") && $("status-check")) {
+        const runErrCount = state.problems.filter((p) => p.severity === "error").length;
+        const liveErrCount = (state.compileProblems || []).filter((p) => p.severity === "error").length;
+        const errCount = runErrCount || liveErrCount;
+        const warnCount = allProblems().filter((p) => p.severity !== "error").length;
+        $("status-check").textContent = errCount
+          ? (errCount + " error" + (errCount === 1 ? "" : "s"))
+          : (warnCount ? "Warnings" : "Compiles");
+        $("status-check").dataset.state = errCount ? "err" : (warnCount ? "warn" : "ok");
       }
       // Only a finished Run sets the editor marks. While a program is still
       // running, each poll would otherwise repaint its old errors over newer
       // live-check results at stale line numbers.
       if (job.done) {
+        const hasErr = state.problems.some((problem) => problem.severity === "error");
+        if (!hasErr) state.compileProblems = [];
         state.markProblems = state.problems;
         markErrors();
       }
@@ -5343,6 +6128,13 @@
       if (job.done) {
         setRunning(false, false);
         const hasErr = state.problems.some((problem) => problem.severity === "error");
+        const okBuild = !hasErr && (job.exit === 0 || job.phase === "done" && job.category === "NONE");
+        renderSmartBuildNotices({
+          notices: job.notices || [],
+          ok: okBuild && job.category === "NONE",
+          category: job.category || (hasErr ? "CODE_ERROR" : "NONE"),
+          lastGood: job.lastGood || null
+        });
         if (hasErr) {
           showConsoleTab("problems");
           const first = state.problems.find((problem) => problem.severity === "error");
@@ -5390,7 +6182,110 @@
     return null;
   }
 
+  let consoleOutputModeOverride = null;
+
+  function activeConsoleOutputMode() {
+    if (consoleOutputModeOverride) return consoleOutputModeOverride;
+    return (state.settings && state.settings.simplifyCompilerOutput) ? "simple" : "raw";
+  }
+
+  function syncConsoleOutputMode() {
+    const mode = activeConsoleOutputMode();
+    const isOutput = (state.consoleTab || "output") === "output";
+    const list = allProblems();
+    const hasCompilerStuff = list.length > 0 || Boolean(state.lastConsoleText && /(error:|exception|warning:|SmartBuild|javac)/i.test(state.lastConsoleText));
+    const bar = $("console-mode-bar");
+    const simpleView = $("console-simple-view");
+    const rawView = $("console-out");
+    if (bar) bar.hidden = !(isOutput && hasCompilerStuff);
+    if ($("console-mode-simple")) {
+      $("console-mode-simple").classList.toggle("on", mode === "simple");
+      $("console-mode-simple").setAttribute("aria-selected", String(mode === "simple"));
+    }
+    if ($("console-mode-raw")) {
+      $("console-mode-raw").classList.toggle("on", mode !== "simple");
+      $("console-mode-raw").setAttribute("aria-selected", String(mode !== "simple"));
+    }
+    if ($("console-mode-summary")) {
+      const errs = list.filter((p) => p.severity === "error").length;
+      const warns = list.filter((p) => p.severity !== "error").length;
+      $("console-mode-summary").textContent = list.length
+        ? (`${errs} error${errs === 1 ? "" : "s"}, ${warns} warning${warns === 1 ? "" : "s"}`)
+        : "Compiler & runtime output";
+    }
+    if (isOutput && hasCompilerStuff && mode === "simple" && simpleView && rawView) {
+      rawView.hidden = true;
+      simpleView.hidden = false;
+      renderSimpleConsoleView();
+    } else {
+      if (simpleView) simpleView.hidden = true;
+      if (rawView) rawView.hidden = !isOutput;
+    }
+  }
+
+  function renderSimpleConsoleView() {
+    const box = $("console-simple-view");
+    if (!box) return;
+    box.replaceChildren();
+    const list = allProblems();
+    if (!list.length) {
+      const raw = state.lastConsoleText || "";
+      const tips = [];
+      raw.split(/\r?\n/).forEach((ln) => {
+        const t = runtimeHintFor(ln);
+        if (t && !tips.some((x) => x.plain === t.plain)) tips.push(t);
+      });
+      if (tips.length) {
+        tips.forEach((tip) => {
+          const card = document.createElement("div");
+          card.className = "diag-simple-card";
+          const pl = document.createElement("div");
+          pl.className = "diag-simple-plain";
+          pl.textContent = tip.plain;
+          const ht = document.createElement("div");
+          ht.className = "diag-simple-hint";
+          ht.textContent = tip.hint;
+          card.append(pl, ht);
+          box.appendChild(card);
+        });
+        return;
+      }
+      const okMsg = document.createElement("div");
+      okMsg.className = "diag-simple-hint";
+      okMsg.textContent = "Build clean — switch to Raw Dump for program output lines.";
+      box.appendChild(okMsg);
+      return;
+    }
+    list.slice(0, 12).forEach((p) => {
+      const card = document.createElement("div");
+      card.className = "diag-simple-card" + (p.severity === "error" ? "" : " is-warning");
+      const head = document.createElement("div");
+      head.className = "diag-simple-head";
+      const locBtn = document.createElement("button");
+      locBtn.type = "button";
+      locBtn.className = "diag-simple-loc";
+      locBtn.textContent = (p.file || "") + ":" + (p.line || 1);
+      locBtn.addEventListener("click", () => jumpTo(p.file, p.line, p.column || 1));
+      const badge = document.createElement("span");
+      badge.className = "theme-tile-badge";
+      badge.textContent = (p.category && p.category !== "NONE") ? p.category : p.severity;
+      head.append(locBtn, badge);
+      const plain = document.createElement("div");
+      plain.className = "diag-simple-plain";
+      plain.textContent = p.plain || p.message || "";
+      card.append(head, plain);
+      if (p.hint) {
+        const hint = document.createElement("div");
+        hint.className = "diag-simple-hint";
+        hint.textContent = p.hint;
+        card.appendChild(hint);
+      }
+      box.appendChild(card);
+    });
+  }
+
   function renderConsole(text) {
+    state.lastConsoleText = text || "";
     const pre = $("console-out");
     const stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48;
     pre.replaceChildren();
@@ -5431,18 +6326,85 @@
       pre.appendChild(box);
     });
     if (stick) pre.scrollTop = pre.scrollHeight;
+    syncConsoleOutputMode();
   }
 
   function renderProblems() {
     const box = $("problems");
-    const problems = allProblems();
-    const count = problems.length;
+    const all = allProblems();
+    const count = all.length;
     $("tab-problems").textContent = count ? "Problems " + count : "Problems";
+    if ($("status-problems-btn") && $("status-check")) {
+      $("status-problems-btn").title = count ? (count + " problem(s) — click to view") : "No problems";
+    }
     box.replaceChildren();
-    if (!count) {
-      box.appendChild(note("No problems."));
+
+    const filter = state.problemFilter || "all";
+    const projectId = state.project ? state.project.id : "";
+    const dismissedCount = window.LarkIntel ? window.LarkIntel.Dismissals.listDismissed(projectId).length : 0;
+
+    if (count > 0 || dismissedCount > 0) {
+      const bar = document.createElement("div");
+      bar.className = "problems-toolbar";
+      const filters = document.createElement("div");
+      filters.className = "problems-filters";
+      [
+        ["all", "All (" + count + ")"],
+        ["error", "Errors (" + all.filter(p => p.severity === "error").length + ")"],
+        ["warning", "Warnings (" + all.filter(p => p.severity !== "error").length + ")"],
+        ["fixable", "Fixable"]
+      ].forEach(([key, label]) => {
+        const fb = document.createElement("button");
+        fb.type = "button";
+        fb.className = "problems-filter-btn" + (filter === key ? " on" : "");
+        fb.textContent = label;
+        fb.addEventListener("click", () => { state.problemFilter = key; renderProblems(); });
+        filters.appendChild(fb);
+      });
+      const bulk = document.createElement("div");
+      bulk.className = "problems-bulk";
+      const qfOn = !state.settings || state.settings.quickFixEnabled !== false;
+      if (qfOn && window.LarkQuickFixUI && state.project && count > 0) {
+        const fixAllBtn = document.createElement("button");
+        fixAllBtn.type = "button";
+        fixAllBtn.className = "problem-act-btn";
+        fixAllBtn.textContent = "Fix all safe…";
+        fixAllBtn.addEventListener("click", () => window.LarkQuickFixUI.openFixAllModal(state.active || ""));
+        bulk.appendChild(fixAllBtn);
+      }
+      if (dismissedCount > 0 && window.LarkIntel) {
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "problem-act-btn quiet";
+        restoreBtn.textContent = "Restore dismissed (" + dismissedCount + ")";
+        restoreBtn.addEventListener("click", () => {
+          window.LarkIntel.Dismissals.restoreForProject(projectId);
+          renderProblems();
+          if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+          toast("Restored dismissed Quick Fix suggestions.");
+        });
+        bulk.appendChild(restoreBtn);
+      }
+      bar.append(filters, bulk);
+      box.appendChild(bar);
+    }
+
+    const problems = all.filter((p) => {
+      if (filter === "error") return p.severity === "error";
+      if (filter === "warning") return p.severity !== "error";
+      if (filter === "fixable") {
+        const dismissed = window.LarkIntel && window.LarkIntel.Dismissals.isDiagnosticDismissed(projectId, p);
+        const failed = window.LarkIntel && window.LarkIntel.FailedFixes.isFailed(projectId, p);
+        return !dismissed && !failed && window.LarkJava.isQuickFixable(p);
+      }
+      return true;
+    });
+
+    if (!problems.length) {
+      box.appendChild(note(count ? "No problems match this filter." : "No problems."));
       return;
     }
+
     problems.forEach((problem) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -5454,40 +6416,392 @@
       body.className = "problem-body";
       const plain = document.createElement("span");
       plain.className = "problem-plain";
-      plain.textContent = problem.plain || problem.message;
+      if (problem.category && problem.category !== "CODE_ERROR" && problem.category !== "NONE") {
+        const cat = document.createElement("span");
+        cat.className = "sb-problem-cat";
+        cat.textContent = problem.category;
+        plain.appendChild(cat);
+      }
+      if (window.LarkQuickFixUI && window.LarkQuickFixUI.renderRichText) {
+        window.LarkQuickFixUI.renderRichText(plain, problem.plain || problem.message);
+      } else {
+        plain.appendChild(document.createTextNode(problem.plain || problem.message));
+      }
+      if (problem.cascading) {
+        const tag = document.createElement("span");
+        tag.className = "problem-cascade-tag";
+        tag.textContent = "Cascading";
+        plain.appendChild(tag);
+      }
       body.appendChild(plain);
       if (problem.hint) {
         const hint = document.createElement("span");
         hint.className = "problem-hint";
-        hint.textContent = "Fix: " + problem.hint;
+        if (window.LarkQuickFixUI && window.LarkQuickFixUI.renderRichText) {
+          window.LarkQuickFixUI.renderRichText(hint, "Fix: " + problem.hint);
+        } else {
+          hint.textContent = "Fix: " + problem.hint;
+        }
         body.appendChild(hint);
       }
       if (problem.plain && problem.message && problem.plain !== problem.message) {
         const raw = document.createElement("span");
         raw.className = "problem-raw";
-        raw.textContent = problem.message;
+        if (window.LarkQuickFixUI && window.LarkQuickFixUI.renderRichText) {
+          window.LarkQuickFixUI.renderRichText(raw, problem.message);
+        } else {
+          raw.textContent = problem.message;
+        }
         body.appendChild(raw);
       }
-      const fixable = window.LarkJava.isQuickFixable
+
+      const qfOn = !state.settings || state.settings.quickFixEnabled !== false;
+      const dismissed = window.LarkIntel && window.LarkIntel.Dismissals.isDiagnosticDismissed(projectId, problem);
+      const failed = window.LarkIntel && window.LarkIntel.FailedFixes.isFailed(projectId, problem);
+      const fixable = qfOn && !dismissed && !failed && (window.LarkJava.isQuickFixable
         ? window.LarkJava.isQuickFixable(problem)
-        : (problem.code && ["missing-override", "string-eq", "empty-control", "missing-accessors", "missing-getter", "add-import", "add-semicolon", "missing-return", "add-throws", "make-static", "add-cast"].includes(problem.code));
+        : false);
+
+      const actRow = document.createElement("span");
+      actRow.className = "problem-actions-row";
+
       if (fixable) {
         const fix = document.createElement("button");
         fix.type = "button";
-        fix.className = "problem-fix primary";
-        fix.textContent = "Quick fix";
+        fix.className = "problem-act-btn primary";
+        fix.textContent = problem.actionCount > 1 ? "Quick fix (" + problem.actionCount + ")" : "Quick fix";
         fix.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          applyProblemFix(problem).catch((err) => toast(err.message));
+          const isAccessor = problem.code === "missing-accessors" || problem.code === "missing-getter";
+          if (isAccessor || (state.settings && state.settings.intelEnabled === false)) {
+            applyProblemFix(problem).catch((err) => toast(err.message));
+          } else if (window.LarkQuickFixUI) {
+            window.LarkQuickFixUI.openPickerForDiagnostic(problem);
+          }
         });
-        body.appendChild(fix);
+        actRow.appendChild(fix);
+      } else if (dismissed) {
+        const undismiss = document.createElement("button");
+        undismiss.type = "button";
+        undismiss.className = "problem-act-btn quiet";
+        undismiss.textContent = "Suggestions dismissed · Restore";
+        undismiss.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          window.LarkIntel.Dismissals.restoreForFile(projectId, problem.file);
+          renderProblems();
+          if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+        });
+        actRow.appendChild(undismiss);
       }
+
+      if ((!state.settings || state.settings.intelExplainEnabled !== false) && window.LarkQuickFixUI) {
+        const explainBtn = document.createElement("button");
+        explainBtn.type = "button";
+        explainBtn.className = "problem-act-btn";
+        explainBtn.textContent = "Explain";
+        explainBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          window.LarkQuickFixUI.openExplainForDiagnostic(problem);
+        });
+        actRow.appendChild(explainBtn);
+      }
+
+      if (fixable && window.LarkIntel) {
+        const dismissBtn = document.createElement("button");
+        dismissBtn.type = "button";
+        dismissBtn.className = "problem-act-btn quiet";
+        dismissBtn.textContent = "Dismiss";
+        dismissBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          window.LarkIntel.Dismissals.dismissDiagnostic(projectId, problem);
+          renderProblems();
+          if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+          toast("Dismissed Quick Fix suggestions for this diagnostic.");
+        });
+        actRow.appendChild(dismissBtn);
+      }
+
+      if (actRow.childNodes.length) body.appendChild(actRow);
       btn.append(where, body);
       btn.addEventListener("click", () => {
         showConsoleTab("problems");
         jumpTo(problem.file, problem.line, problem.column || 1);
       });
       box.appendChild(btn);
+    });
+  }
+
+  function applyTextEditsToString(content, sortedEdits) {
+    const lines = String(content || "").split(/\r?\n/);
+    const eol = String(content || "").includes("\r\n") ? "\r\n" : "\n";
+    sortedEdits.forEach((ed) => {
+      const sLine = Math.max(0, ed.startLine - 1);
+      const eLine = Math.max(sLine, ed.endLine - 1);
+      const before = (lines[sLine] || "").slice(0, Math.max(0, ed.startCol - 1));
+      const after = (lines[eLine] || "").slice(Math.max(0, ed.endCol - 1));
+      const inserted = (before + (ed.newText || "") + after).split(/\r?\n/);
+      lines.splice(sLine, eLine - sLine + 1, ...inserted);
+    });
+    return lines.join(eol);
+  }
+
+  async function applyIntelEditsTransaction(edits, expectedVersion, label) {
+    if (!window.LarkIntel) return false;
+    const res = await window.LarkIntel.applyEditsTransaction(edits, expectedVersion, {
+      getContent: (path) => {
+        const resolved = resolveProblemFile(path);
+        const doc = docs.get(resolved);
+        if (doc) return doc.getValue();
+        const file = fileByPath(resolved);
+        return file ? file.content : null;
+      },
+      applyToFile: (path, sortedEdits) => {
+        const resolved = resolveProblemFile(path);
+        const file = fileByPath(resolved);
+        const doc = docs.get(resolved);
+        if (doc) {
+          const runEdits = () => {
+            sortedEdits.forEach((ed) => {
+              doc.replaceRange(
+                ed.newText || "",
+                { line: ed.startLine - 1, ch: ed.startCol - 1 },
+                { line: ed.endLine - 1, ch: ed.endCol - 1 },
+                "+quickfix"
+              );
+            });
+          };
+          const hostEd = typeof doc.getEditor === "function" ? doc.getEditor() : null;
+          const exec = () => {
+            if (typeof doc.compoundChange === "function") doc.compoundChange(runEdits);
+            else runEdits();
+          };
+          if (hostEd && typeof hostEd.operation === "function") hostEd.operation(exec);
+          else exec();
+          if (file) file.content = doc.getValue();
+        } else if (file) {
+          file.content = applyTextEditsToString(file.content || "", sortedEdits);
+        }
+        if (file) {
+          parsedCache.delete(resolved);
+          invalidateBookmarkAnchors(resolved);
+          repaintOpenBookmarks(resolved);
+          state.dirty.add(resolved);
+        }
+      },
+      restoreFile: (path, orig) => {
+        const resolved = resolveProblemFile(path);
+        const file = fileByPath(resolved);
+        const doc = docs.get(resolved);
+        if (doc) {
+          suppress = true;
+          doc.setValue(orig);
+          suppress = false;
+        }
+        if (file) file.content = orig;
+      },
+      afterApply: async (affected) => {
+        for (const p of affected) {
+          await saveFile(resolveProblemFile(p));
+        }
+        await runCompileCheck();
+        renderStructure();
+      }
+    });
+    if (!res.ok) {
+      toast(res.message || "Could not apply Quick Fix.");
+      if (res.reason === "stale") runCompileCheck().catch(() => {});
+      return false;
+    }
+    toast(label || "Quick Fix applied.");
+    return true;
+  }
+
+  function diagnosticAtCursor() {
+    const editor = activeCm();
+    const path = activePath();
+    if (!editor || !path) return null;
+    const line1 = editor.getCursor().line + 1;
+    const projectId = state.project ? state.project.id : "";
+    const list = allProblems().filter((p) => p.file === path && (p.line || p.startLine) === line1);
+    const available = list.find((p) => !(window.LarkIntel && (window.LarkIntel.Dismissals.isDiagnosticDismissed(projectId, p) || window.LarkIntel.FailedFixes.isFailed(projectId, p))));
+    return available || list[0] || null;
+  }
+
+  function triggerQuickFixAtCursor() {
+    if (state.settings && state.settings.quickFixEnabled === false) {
+      return toast("Quick Fix is disabled in Settings.");
+    }
+    const diag = diagnosticAtCursor();
+    if (!diag) return toast("No diagnostics on this line.");
+    const isAccessor = diag.code === "missing-accessors" || diag.code === "missing-getter";
+    if (isAccessor || (state.settings && state.settings.intelEnabled === false)) {
+      applyProblemFix(diag).catch((e) => toast(e.message));
+    } else if (window.LarkQuickFixUI) {
+      window.LarkQuickFixUI.openPickerForDiagnostic(diag);
+    }
+  }
+
+  function explainCurrentErrorAtCursor() {
+    const diag = diagnosticAtCursor();
+    if (!diag) return toast("No diagnostics on this line.");
+    if (window.LarkQuickFixUI) window.LarkQuickFixUI.openExplainForDiagnostic(diag);
+  }
+
+  async function organizeActiveFileImports() {
+    if (!state.project || !state.active || !state.active.endsWith(".java")) {
+      return toast("Open a Java file first.");
+    }
+    const version = window.LarkIntel ? window.LarkIntel.currentVersion() : 1;
+    const res = await api("POST", "/api/intel/organize-imports", {
+      project: state.project.id,
+      file: state.active,
+      overlays: collectJavaOverlays(),
+      version
+    });
+    if (!res.edits || !res.edits.length) return toast("Imports are already organized.");
+    await applyIntelEditsTransaction(res.edits, version, "Organized imports.");
+  }
+
+  async function applyUpdatedFilesMap(updatedFiles, count, expectedVersion) {
+    const entries = Object.entries(updatedFiles || {});
+    if (!entries.length) return false;
+    const edits = entries.map(([rawPath, newText]) => {
+      const path = resolveProblemFile(rawPath);
+      const doc = docs.get(path);
+      const cur = doc ? doc.getValue() : (fileByPath(path)?.content || "");
+      const lines = cur.split(/\r?\n/);
+      const lastLine = Math.max(1, lines.length);
+      const lastCol = (lines[lastLine - 1] || "").length + 1;
+      return { file: path, startLine: 1, startCol: 1, endLine: lastLine, endCol: lastCol, newText };
+    });
+    const version = typeof expectedVersion === "number" ? expectedVersion : state._lastActionVersion;
+    return applyIntelEditsTransaction(edits, version, "Applied " + count + " fix" + (count === 1 ? "" : "es") + ".");
+  }
+
+  function initQuickFixHost() {
+    if (!window.LarkQuickFixUI) return;
+    window.LarkQuickFixUI.init({
+      projectId: () => (state.project ? state.project.id : ""),
+      settings: () => state.settings || {},
+      toast: (msg) => toast(msg),
+      focusEditor: () => { if (activeCm()) activeCm().focus(); },
+      fetchActions: async (diag) => {
+        if (!state.project) throw new Error("Open a project first.");
+        const version = window.LarkIntel ? window.LarkIntel.currentVersion() : 1;
+        state._lastActionVersion = version;
+        return api("POST", "/api/intel/actions", {
+          project: state.project.id,
+          overlays: collectJavaOverlays(),
+          version,
+          diagnosticId: diag.id || "",
+          file: diag.file || "",
+          line: diag.line || diag.startLine || 1,
+          column: diag.column || diag.startCol || 1,
+          code: diag.code || "",
+          message: diag.message || "",
+          plain: diag.plain || "",
+          fingerprint: diag.fingerprint || "",
+          validate: !state.settings || state.settings.intelBackgroundValidation !== false
+        });
+      },
+      fetchExplain: async (diag) => {
+        if (!state.project) throw new Error("Open a project first.");
+        const version = window.LarkIntel ? window.LarkIntel.currentVersion() : 1;
+        return api("POST", "/api/intel/explain", {
+          project: state.project.id,
+          overlays: collectJavaOverlays(),
+          version,
+          diagnosticId: diag.id || "",
+          file: diag.file || "",
+          line: diag.line || diag.startLine || 1,
+          code: diag.code || "",
+          message: diag.message || "",
+          plain: diag.plain || "",
+          fingerprint: diag.fingerprint || ""
+        });
+      },
+      refreshProblems: () => runCompileCheck().catch(() => {}),
+      fetchFixAll: async (targetFile, safeOnly) => {
+        if (!state.project) throw new Error("Open a project first.");
+        const version = window.LarkIntel ? window.LarkIntel.currentVersion() : 1;
+        state._lastActionVersion = version;
+        return api("POST", "/api/intel/fix-all", {
+          project: state.project.id,
+          overlays: collectJavaOverlays(),
+          version,
+          file: targetFile || "",
+          safeOnly: !!safeOnly
+        });
+      },
+      applyFixSelection: async (targetFile, selected) => {
+        if (!state.project) throw new Error("Open a project first.");
+        const version = window.LarkIntel ? window.LarkIntel.currentVersion() : 1;
+        const res = await api("POST", "/api/intel/fix-apply", {
+          project: state.project.id,
+          overlays: collectJavaOverlays(),
+          version,
+          file: targetFile || "",
+          selected: selected || []
+        });
+        const appliedCount = Number(res.count) || 0;
+        if (!res.updatedFiles || !Object.keys(res.updatedFiles).length) {
+          toast("Selected fixes could not be applied cleanly.");
+          return 0;
+        }
+        const ok = await applyUpdatedFilesMap(res.updatedFiles, appliedCount, typeof res.version === "number" ? res.version : version);
+        return ok ? appliedCount : 0;
+      },
+      applyAction: async (action, diag, expectedVersion) => {
+        const version = typeof expectedVersion === "number"
+          ? expectedVersion
+          : (state._lastActionVersion || (window.LarkIntel ? window.LarkIntel.currentVersion() : 1));
+        const projectId = state.project ? state.project.id : "";
+        const ok = await applyIntelEditsTransaction(action.edits || [], version, action.title);
+        if (!ok) {
+          if (diag && window.LarkIntel && projectId) {
+            window.LarkIntel.FailedFixes.markFailed(projectId, diag, "Apply failed");
+            renderProblems();
+            if (cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+          }
+          return false;
+        }
+        // Verify that the targeted diagnostic was genuinely resolved after re-analysis.
+        if (diag && window.LarkIntel && projectId) {
+          const stillThere = (state.compileProblems || []).some((p) =>
+            p.file === diag.file && p.code === diag.code && p.message === diag.message
+            && p.line === diag.line
+          );
+          if (stillThere) {
+            window.LarkIntel.FailedFixes.markFailed(projectId, diag, "Diagnostic remained after fix");
+            renderProblems();
+            if (cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+            toast("Fix did not resolve this diagnostic — Quick Fix disabled for this entry.");
+            return false;
+          }
+        }
+        return true;
+      },
+      applyUpdatedFiles: async (updatedFiles, count, expectedVersion) => {
+        return applyUpdatedFilesMap(updatedFiles, count, expectedVersion);
+      },
+      dismissAction: (diag, action) => {
+        if (!window.LarkIntel || !state.project) return;
+        window.LarkIntel.Dismissals.dismissAction(state.project.id, diag, action);
+        renderProblems();
+        if (cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+      },
+      dismissDiagnostic: (diag) => {
+        if (!window.LarkIntel || !state.project) return;
+        window.LarkIntel.Dismissals.dismissDiagnostic(state.project.id, diag);
+        renderProblems();
+        if (cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+      },
+      restoreForFile: (file) => {
+        if (!window.LarkIntel || !state.project) return;
+        window.LarkIntel.Dismissals.restoreForFile(state.project.id, file);
+        renderProblems();
+        if (cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+      }
     });
   }
 
@@ -5602,6 +6916,7 @@
     if ($("tests-pane")) $("tests-pane").hidden = !tests;
     if ($("terminal-pane")) $("terminal-pane").hidden = !term;
     if ($("debug-bar")) $("debug-bar").hidden = !(debug || (state.debug && !state.debug.done));
+    syncConsoleOutputMode();
     if (term) ensureTerminal().catch((err) => toast(err.message));
     else stopTerminalPoll();
     if (tests) refreshTests().catch((err) => toast(err.message));
@@ -5619,8 +6934,17 @@
     const pre = $("terminal-out");
     if (!pre) return;
     const stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48;
-    pre.textContent = text || "";
+    let output = text || "";
+    const maxLines = Math.max(500, Math.min(20000, Number(state.settings && state.settings.terminalScrollback) || 5000));
+    if (output) {
+      const lines = output.split("\n");
+      if (lines.length > maxLines) {
+        output = lines.slice(lines.length - maxLines).join("\n");
+      }
+    }
+    pre.textContent = output;
     if (stick) pre.scrollTop = pre.scrollHeight;
+    syncConsoleOutputMode();
   }
 
   async function ensureTerminal(forceRestart) {
@@ -5765,7 +7089,8 @@
   }
 
   function togglePopover(button) {
-    const pop = $(button.dataset.pop);
+    const pop = button && button.dataset && button.dataset.pop ? $(button.dataset.pop) : null;
+    if (!pop) return;
     const willOpen = pop.hidden;
     closePopovers();
     if (!willOpen) return;
@@ -5808,6 +7133,11 @@
   }
 
   function toggleFiles() {
+    if (workspaceCtrl) {
+      const collapsed = $("shell") && $("shell").classList.contains("files-collapsed");
+      workspaceCtrl.setSidebarCollapsed(!collapsed, true);
+      return;
+    }
     if (window.innerWidth <= 760) {
       $("files").classList.toggle("open");
       return;
@@ -5823,6 +7153,21 @@
   }
 
   function refreshLocalProblems() {
+    if (state.intelActive) {
+      if (!state.active || !state.active.endsWith(".java")) {
+        state.localProblems = [];
+        return;
+      }
+      const file = syncFileContentFromEditor(state.active) || fileByPath(state.active);
+      if (!file) { state.localProblems = []; return; }
+      const warnings = (parsedFile(file).warnings || []).filter((w) => w.code === "missing-accessors" || w.code === "missing-getter");
+      state.localProblems = warnings.map((item) => Object.assign({}, item, {
+        file: file.path, line: item.line, column: item.column || 1,
+        severity: item.severity || "warning", message: item.message,
+        plain: item.plain || item.message, hint: item.hint || "", code: item.code || ""
+      }));
+      return;
+    }
     if (!state.active || !state.active.endsWith(".java")) {
       state.localProblems = [];
       return;
@@ -5871,15 +7216,17 @@
     $("palette-input").value = "";
     const ph = $("palette-input");
     if (ph) {
-      ph.placeholder = state.paletteMode === "usages"
-        ? "Usages…"
-        : "Open a file or class…";
+      ph.placeholder = state.paletteMode === "commands"
+        ? "Search commands…"
+        : state.paletteMode === "usages"
+          ? "Usages…"
+          : "Open a file or class… (> commands, @ symbols)";
     }
     renderPalette("");
     $("palette-input").focus();
   }
 
-  function paletteEntries(query) {
+  function paletteEntries(query, filesOnly) {
     if (state.paletteMode === "usages" && state.paletteItems && state.paletteItems.length) {
       const q = (query || "").trim().toLowerCase();
       return state.paletteItems.filter((item) => {
@@ -5889,29 +7236,31 @@
     }
     const q = (query || "").trim();
     const items = [];
-    [
-      ["Lark Flow: Open current method", () => openFlow(null, true)],
-      ["Lark Flow: Refresh diagram", () => { openFlow(); window.LarkFlow.refresh(); }],
-      ["Lark Flow: Fit diagram", () => { openFlow(); window.LarkFlow.fit(); }],
-      ["Scratch: Detach current scratch", () => detachScratch()],
-      ["Scratch: New scratchpad", () => newScratch().catch(error => toast(error.message))],
-      ["Bookmarks: Toggle bookmark", () => toggleBookmark(activeCm(), activePath())],
-      ["Bookmarks: Next bookmark", () => cycleBookmark(1)],
-      ["Bookmarks: Previous bookmark", () => cycleBookmark(-1)],
-      ["Bookmarks: Show bookmarks", () => { $("shell").classList.remove("files-collapsed"); $("files").classList.add("open"); $("bookmark-search").focus(); }]
-    ].forEach(([label, action]) => {
-      if (!q || label.toLowerCase().includes(q.toLowerCase())) items.push({ kind: "command", label, action, score: 100, meta: "Extras" });
-    });
+    if (!filesOnly && state.paletteMode !== "open") {
+      (window.LarkCommands ? window.LarkCommands.search(q) : []).forEach((c) => {
+        items.push({
+          kind: "command",
+          icon: c.icon,
+          label: c.title,
+          meta: c.category,
+          shortcut: c.shortcut,
+          disabled: !c.available,
+          score: c.score,
+          action: () => window.LarkCommands.execute(c.id)
+        });
+      });
+      return items.slice(0, 45);
+    }
     const recentSet = new Set(state.recent);
     state.recent.forEach((path) => {
       if (!fileByPath(path)) return;
       const score = window.LarkJava.fuzzyScore(q, path) + 50;
-      if (!q || score > 0) items.push({ kind: "recent", label: path, path: path, score: score, meta: "Recent" });
+      if (!q || score > 0) items.push({ kind: "file", icon: "file", label: path, path: path, score: score, meta: "Recent" });
     });
     state.files.forEach((file) => {
       if (recentSet.has(file.path) && q) return;
       const score = window.LarkJava.fuzzyScore(q, file.path);
-      if (!q || score > 0) items.push({ kind: "file", label: file.path, path: file.path, score: score || 1, meta: "File" });
+      if (!q || score > 0) items.push({ kind: "file", icon: "file", label: file.path, path: file.path, score: score || 1, meta: "File" });
     });
     const index = window.LarkJava.buildIndex(state.files);
     const seen = new Set();
@@ -5925,6 +7274,7 @@
       if (!q || score > 0) {
         items.push({
           kind: def.kind,
+          icon: "code",
           label: label,
           path: def.file,
           line: def.line,
@@ -5938,27 +7288,58 @@
   }
 
   function renderPalette(query) {
-    const items = paletteEntries(query);
+    let sectionTitle = "";
+    let items;
+    if (workspaceCtrl && state.paletteMode !== "usages") {
+      const built = workspaceCtrl.buildPaletteRows(state.paletteMode, query);
+      sectionTitle = built.section || "";
+      items = built.rows || [];
+    } else {
+      items = paletteEntries(query);
+      sectionTitle = state.paletteMode === "usages" ? "References & Usages" : "Items";
+    }
     state.paletteItemsView = items;
+    const sec = $("palette-section");
+    if (sec) {
+      sec.textContent = sectionTitle;
+      sec.hidden = !sectionTitle;
+    }
     const list = $("palette-list");
     list.replaceChildren();
     if (!items.length) {
-      list.appendChild(note(state.paletteMode === "usages" ? "No usages." : "No matching file or class."));
+      list.appendChild(note(
+        state.paletteMode === "usages" ? "No usages."
+          : state.paletteMode === "commands" ? "No matching commands."
+          : "No matching file or symbol."
+      ));
       return;
     }
     items.forEach((item, index) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "palette-item" + (index === paletteIndex ? " active" : "");
-      const kind = document.createElement("span");
-      kind.className = "palette-kind";
-      kind.textContent = item.kind || "file";
+      btn.className = "palette-item" + (index === paletteIndex ? " active" : "") + (item.disabled ? " is-disabled" : "");
+      if (workspaceCtrl) {
+        const icoWrap = document.createElement("span");
+        icoWrap.className = "palette-ico";
+        icoWrap.innerHTML = workspaceCtrl.iconSvg(item.icon || (item.kind === "file" ? "file" : "code"));
+        btn.appendChild(icoWrap);
+      }
       const label = document.createElement("span");
+      label.className = "palette-title";
       label.textContent = item.label;
-      const meta = document.createElement("span");
-      meta.className = "palette-meta";
-      meta.textContent = item.meta || "";
-      btn.append(kind, label, meta);
+      btn.appendChild(label);
+      if (item.meta) {
+        const meta = document.createElement("span");
+        meta.className = "palette-meta";
+        meta.textContent = item.meta;
+        btn.appendChild(meta);
+      }
+      if (item.shortcut) {
+        const kbd = document.createElement("kbd");
+        kbd.className = "palette-kbd";
+        kbd.textContent = item.shortcut;
+        btn.appendChild(kbd);
+      }
       btn.addEventListener("click", () => pickPaletteItem(item));
       list.appendChild(btn);
     });
@@ -6073,7 +7454,8 @@
 
   async function downloadZip() {
     if (!state.project) return;
-    const res = await fetch("/api/projects/" + encodeURIComponent(state.project.id) + "/export");
+    const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+    const res = await netFetch("/api/projects/" + encodeURIComponent(state.project.id) + "/export");
     if (!res.ok) return toast("Couldn't download the project.");
     const blob = await res.blob();
     const link = document.createElement("a");
@@ -6100,7 +7482,8 @@
 
   async function importZip(file) {
     const name = file.name.replace(/\.zip$/i, "") || "Imported";
-    const res = await fetch("/api/import?name=" + encodeURIComponent(name), {
+    const netFetch = window.LarkNet ? window.LarkNet.fetch : fetch;
+    const res = await netFetch("/api/import?name=" + encodeURIComponent(name), {
       method: "POST",
       headers: { "Content-Type": "application/zip", "X-Lark": "1" },
       body: file
@@ -6183,67 +7566,63 @@
     return "";
   }
 
-  async function saveToken() {
-    const token = $("gh-token").value.trim();
-    if (!token) return toast("Paste the token from GitHub first.");
-    $("gh-wait").textContent = "Checking that token with GitHub…";
-    try {
-      const data = await api("POST", "/api/github/token", { token: token });
-      state.settings.tokenSet = Boolean(data.login);
-      state.settings.githubLogin = data.login || "";
-      $("gh-token").value = "";
-      $("gh-wait").textContent = "";
-      showGithub();
-      if (data.login) {
-        toast("Connected as @" + data.login);
-        loadRepos();
-      }
-    } catch (err) {
-      $("gh-wait").textContent = err.message;
-      toast(err.message);
-    }
-  }
-
-  async function signIn() {
+  async function signIn(opts) {
     const button = $("gh-oauth") || $("gh-signin");
-    if (button.disabled) return;
+    if (!button || button.disabled) return;
     button.disabled = true;
-    const popup = window.open("", "lark-github", "width=540,height=760");
-    $("gh-wait").textContent = "GitHub is opening. Authorize Lark there and choose repository access.";
+    const popup = window.open("", "lark-github", "width=560,height=760");
+    $("gh-wait").textContent = "Opening GitHub… Sign in and approve Lark in the browser window.";
     try {
       const before = await api("GET", "/api/github/status");
-      const data = await api("POST", "/api/github/login");
-      if (popup) popup.location.href = data.url;
-      else {
-        const link = document.createElement("a");
-        link.href = data.url; link.target = "_blank"; link.rel = "noopener";
-        link.textContent = "Open GitHub sign-in";
-        $("gh-wait").replaceChildren("The browser blocked the sign-in window. ", link);
+      const data = await api("POST", "/api/github/login", { reset: Boolean(opts && opts.reset) });
+      if (popup) {
+        popup.location.href = data.url;
+        try { popup.focus(); } catch (_) {}
       }
+      const openLink = document.createElement("a");
+      openLink.href = data.url;
+      openLink.target = "lark-github";
+      openLink.rel = "noopener";
+      openLink.textContent = popup ? "Reopen GitHub window" : "Open GitHub sign-in";
+      const resetLink = document.createElement("button");
+      resetLink.type = "button";
+      resetLink.className = "gh-inline-reset";
+      resetLink.textContent = "Reset connection";
+      resetLink.addEventListener("click", () => signIn({ reset: true }));
+      $("gh-wait").replaceChildren(
+        popup ? "Waiting for GitHub sign-in… " : "Browser blocked the popup. ",
+        openLink,
+        " · ",
+        resetLink
+      );
       window.clearInterval(githubPoll);
       let ticks = 0;
       githubPoll = window.setInterval(async () => {
         ticks += 1;
-        if (ticks > 90) {
+        if (ticks > 250) {
           window.clearInterval(githubPoll);
-          $("gh-wait").textContent = "Still waiting. If you closed the window, click Sign in again.";
+          $("gh-wait").textContent = "Sign-in timed out. Click Sign in with GitHub to try again.";
           return;
         }
         try {
           const status = await api("GET", "/api/github/status");
           if (status.generation !== before.generation && status.tokenSet) {
             window.clearInterval(githubPoll);
+            try { if (popup && !popup.closed) popup.close(); } catch (_) {}
             state.settings.tokenSet = true;
             state.settings.githubLogin = status.login || "";
             $("gh-wait").textContent = "";
             showGithub();
+            if (settingsView && isVirtualTab(state.active)) {
+              settingsView.syncFromPayload({ values: state.settings });
+            }
             toast("Signed in as @" + (status.login || "GitHub"));
             loadRepos();
           }
         } catch (err) {
           // Keep waiting. The next tick tries again.
         }
-      }, 1000);
+      }, 600);
     } catch (err) {
       if (popup) popup.close();
       $("gh-wait").textContent = err.message;
@@ -6284,13 +7663,7 @@
       if (repo.private) name.insertAdjacentHTML("beforeend", ghSvg("lock"));
       const detail = document.createElement("div");
       detail.className = "detail";
-      if (repo.private) {
-        detail.insertAdjacentHTML("beforeend", ghSvg("lock"));
-        detail.appendChild(document.createTextNode("Private"));
-      } else {
-        detail.appendChild(document.createTextNode("Public"));
-      }
-      detail.appendChild(document.createTextNode(" · " + (repo.defaultBranch || "main")));
+      detail.appendChild(document.createTextNode((repo.private ? "Private" : "Public") + " · " + (repo.defaultBranch || "main")));
       meta.append(name, detail);
       const clone = document.createElement("button");
       clone.type = "button";
@@ -6766,7 +8139,9 @@
         project: state.project.id,
         mainClass: mainClass,
         args: $("args").value,
-        breakpoints: collectBreakpoints()
+        breakpoints: collectBreakpoints(),
+        overlays: collectJavaOverlays(),
+        mode: smartBuildMode()
       });
       state.debug = data;
       renderDebug(data);
@@ -6857,6 +8232,8 @@
   }
 
   function renderDebug(session) {
+    const dbgCtx = $("top-debug-ctx");
+    if (dbgCtx) dbgCtx.hidden = !(session && !session.done);
     const pre = $("debug-out");
     if (pre) {
       const stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48;
@@ -6949,9 +8326,12 @@
       state.debugLineMark = null;
     }
     if (session && session.currentLine && session.phase === "paused") {
-      const cls = session.currentClass || "";
-      const simple = cls.includes(".") ? cls.slice(cls.lastIndexOf(".") + 1) : cls;
-      const file = findJavaBySimpleName(simple);
+      let file = session.currentFile ? fileByPath(session.currentFile) : null;
+      if (!file) {
+        const cls = session.currentClass || "";
+        const simple = cls.includes(".") ? cls.slice(cls.lastIndexOf(".") + 1) : cls;
+        file = findJavaBySimpleName(simple);
+      }
       if (file) {
         jumpTo(file.path, session.currentLine, 1);
         const doc = docs.get(file.path);
@@ -7168,11 +8548,10 @@
   function setupToolbarOverflow() {
     const details = $("toolbar-more");
     const overflow = $("toolbar-overflow");
-    const breakpoint = window.matchMedia("(max-width: 1280px)");
-    const actions = ["extras", "beautify",
-      "split-editor", "scratch", "theme", "settings", "help"].map(id => {
-      const button = $(id);
-      const placeholder = document.createComment("toolbar:" + id);
+    if (!details || !overflow) return;
+    const breakpoint = window.matchMedia("(max-width: 1080px)");
+    const actions = ["java-assist", "extras", "layout-btn", "settings"].map((id) => $(id)).filter(Boolean).map((button) => {
+      const placeholder = document.createComment("toolbar:" + button.id);
       button.before(placeholder);
       return { button, placeholder };
     });
@@ -7339,11 +8718,15 @@
 
   function bind() {
     const setOutlineHidden = hidden => {
+      if (workspaceCtrl) {
+        workspaceCtrl.setActivity(hidden ? "explorer" : "outline", false);
+        return;
+      }
       $("structure").hidden = hidden;
       $("outline-show").hidden = !hidden;
       try { localStorage.setItem("lark-outline-hidden", hidden ? "1" : "0"); } catch (_) {}
     };
-    try { setOutlineHidden(localStorage.getItem("lark-outline-hidden") === "1"); } catch (_) { setOutlineHidden(false); }
+    try { if (!window.LarkWorkspace) setOutlineHidden(localStorage.getItem("lark-outline-hidden") === "1"); } catch (_) {}
     $("outline-hide").addEventListener("click", () => setOutlineHidden(true));
     $("outline-show").addEventListener("click", () => setOutlineHidden(false));
     $("bookmark-previous")?.addEventListener("click", () => cycleBookmark(-1));
@@ -7379,13 +8762,17 @@
     setupToolbarOverflow();
     setupToolbarResize();
     $("run").addEventListener("click", () => {
-      if ($("run").textContent === "Stop" && state.job && !state.job.done) {
+      if ($("run").textContent.includes("Stop") && state.job && !state.job.done) {
         api("POST", "/api/run/" + state.job.id + "/stop", {}).catch((err) => toast(err.message));
         return;
       }
       // Scratch has its own Run / output pane — keep the main console for project runs.
       run().catch((err) => toast(err.message));
     });
+    if ($("top-dbg-continue")) $("top-dbg-continue").addEventListener("click", () => debugCommand("cont").catch((e) => toast(e.message)));
+    if ($("top-dbg-next")) $("top-dbg-next").addEventListener("click", () => debugCommand("next").catch((e) => toast(e.message)));
+    if ($("top-dbg-step")) $("top-dbg-step").addEventListener("click", () => debugCommand("step").catch((e) => toast(e.message)));
+    if ($("top-dbg-stop")) $("top-dbg-stop").addEventListener("click", () => stopDebug().catch((e) => toast(e.message)));
     if ($("scratch")) $("scratch").addEventListener("click", () => toggleScratch());
     if ($("scratch-run")) $("scratch-run").addEventListener("click", () => runScratch().catch((err) => toast(err.message)));
     if ($("scratch-detach")) $("scratch-detach").addEventListener("click", detachScratch);
@@ -7533,18 +8920,44 @@
     if ($("extras")) $("extras").addEventListener("click", (event) => togglePopover(event.currentTarget));
     if ($("theme")) {
       $("theme").addEventListener("click", () => {
-        if (themeOverlayOpen()) closeThemeOverlay();
+        if (themeOverlayOpen()) closeThemeOverlay(false);
+        else openThemeOverlay();
+      });
+    }
+    if ($("status-theme-pill")) {
+      $("status-theme-pill").addEventListener("click", () => {
+        if (themeOverlayOpen()) closeThemeOverlay(false);
         else openThemeOverlay();
       });
     }
     if ($("theme-overlay-close")) {
-      $("theme-overlay-close").addEventListener("click", () => closeThemeOverlay());
+      $("theme-overlay-close").addEventListener("click", () => closeThemeOverlay(false));
     }
     if ($("theme-prev")) $("theme-prev").addEventListener("click", () => cycleTheme(-1));
     if ($("theme-next")) $("theme-next").addEventListener("click", () => cycleTheme(1));
     if ($("theme-overlay")) {
       $("theme-overlay").addEventListener("click", (event) => {
-        if (event.target === $("theme-overlay")) closeThemeOverlay();
+        if (event.target === $("theme-overlay")) closeThemeOverlay(false);
+      });
+    }
+    if ($("console-mode-simple")) {
+      $("console-mode-simple").addEventListener("click", () => {
+        consoleOutputModeOverride = "simple";
+        syncConsoleOutputMode();
+      });
+    }
+    if ($("console-mode-raw")) {
+      $("console-mode-raw").addEventListener("click", () => {
+        consoleOutputModeOverride = "raw";
+        syncConsoleOutputMode();
+      });
+    }
+    if (window.matchMedia) {
+      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+      mql.addEventListener("change", () => {
+        if (activeThemeState().themeSync === "system") {
+          applyTheme(null, false, activeThemeState());
+        }
       });
     }
     bindThemeFilters();
@@ -7564,91 +8977,19 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") flushRecovery(false).catch(() => {});
     });
-    $("settings").addEventListener("click", (event) => togglePopover(event.currentTarget));
-    $("help").addEventListener("click", (event) => togglePopover(event.currentTarget));
-    $("setting-font").addEventListener("input", () => {
-      applyDisplay({ fontSize: Number($("setting-font").value) }, false);
-    });
-    $("setting-font").addEventListener("change", () => {
-      applyDisplay({ fontSize: Number($("setting-font").value) }, true);
-    });
-    $("setting-zoom").addEventListener("input", () => {
-      applyDisplay({ zoom: Number($("setting-zoom").value) }, false);
-    });
-    $("setting-zoom").addEventListener("change", () => {
-      applyDisplay({ zoom: Number($("setting-zoom").value) }, true);
-    });
-    const panelScales = ["files", "outline", "console", "assist"];
-    function setPanelScale(name, value) {
-      value = Math.max(80, Math.min(140, Number(value) || 100));
-      document.documentElement.style.setProperty("--scale-" + name, String(value / 100));
-      $("scale-" + name).value = String(value);
-      $("scale-" + name + "-out").textContent = value + "%";
-      try { localStorage.setItem("lark-panel-scale-" + name, String(value)); } catch (e) {}
-      refreshAllEditors();
-    }
-    panelScales.forEach(name => {
+    if ($("help")) $("help").addEventListener("click", (event) => togglePopover(event.currentTarget));
+    ["files", "outline", "console", "assist"].forEach((name) => {
       let value = 100;
       try { value = localStorage.getItem("lark-panel-scale-" + name) || 100; } catch (e) {}
-      setPanelScale(name, value);
-      $("scale-" + name).addEventListener("input", event => setPanelScale(name, event.target.value));
+      applyPanelScale(name, value);
     });
-    $("scale-panels-reset").addEventListener("click", () => panelScales.forEach(name => setPanelScale(name, 100)));
-    $("setting-zoom-reset").addEventListener("click", () => applyDisplay({ zoom: 100 }, true));
-    if ($("setting-display-reset")) $("setting-display-reset").addEventListener("click", () => resetDisplaySize());
-    if ($("setting-font-down")) $("setting-font-down").addEventListener("click", () => bumpFont(-1));
-    if ($("setting-font-up")) $("setting-font-up").addEventListener("click", () => bumpFont(1));
     window.addEventListener("resize", () => {
       const open = document.querySelector(".popover:not([hidden])");
       if (!open) return;
       const btn = document.querySelector('[data-pop="' + open.id + '"]');
       if (btn) placePopover(open, btn);
     });
-    const bindPref = (id, read) => {
-      const el = $(id);
-      if (!el) return;
-      el.addEventListener("change", () => {
-        try {
-          applyEditorPrefs(read(el), true);
-        } catch (err) {
-          toast(err.message);
-        }
-      });
-    };
-    bindPref("setting-font-family", (el) => ({ fontFamily: el.value }));
-    bindPref("setting-ligatures", (el) => ({ ligatures: el.checked }));
-    bindPref("setting-indent-size", (el) => ({ indentSize: Number(el.value) }));
-    bindPref("setting-indent-tabs", (el) => ({ indentWithTabs: el.checked }));
-    bindPref("setting-line-wrap", (el) => ({ lineWrapping: el.checked }));
-    bindPref("setting-line-numbers", (el) => ({ lineNumbers: el.checked }));
-    bindPref("setting-minimap", el => ({ minimapEnabled: el.checked }));
-    bindPref("setting-minimap-width", el => ({ minimapWidth: Number(el.value) }));
-    bindPref("setting-minimap-side", el => ({ minimapSide: el.value }));
-    bindPref("setting-minimap-syntax", el => ({ minimapSyntax: el.checked }));
-    bindPref("setting-minimap-markers", el => ({ minimapMarkers: el.checked }));
-    bindPref("setting-tray-outlines", (el) => ({ trayOutlines: el.checked }));
-    bindPref("setting-autosave", (el) => ({ autoSave: el.checked }));
-    bindPref("setting-autosave-delay", (el) => ({ autoSaveDelayMs: Number(el.value) }));
-    const sharePositions = $("setting-share-positions");
-    sharePositions.checked = localStorage.getItem("lark-share-show-positions") !== "false";
-    sharePositions.addEventListener("change", () => {
-      localStorage.setItem("lark-share-show-positions", String(sharePositions.checked));
-      window.LarkShareEditing?.refreshPositions();
-    });
-    bindPref("setting-format-save", (el) => ({ formatOnSave: el.checked }));
-    const feedInput = $("setting-update-feed");
-    if (feedInput) {
-      feedInput.addEventListener("change", async () => {
-        try {
-          state.settings = await api("PUT", "/api/settings", { updateFeed: feedInput.value.trim() });
-          toast("Update feed saved.");
-        } catch (err) {
-          toast(err.message);
-        }
-      });
-    }
-    const checkBtn = $("setting-check-updates");
-    if (checkBtn) checkBtn.addEventListener("click", () => checkUpdates(true));
+    initQuickFixHost();
     if ($("update-later")) $("update-later").addEventListener("click", () => hideUpdateBanner());
     if ($("update-skip")) $("update-skip").addEventListener("click", () => skipUpdate().catch((err) => toast(err.message)));
     if ($("update-now")) $("update-now").addEventListener("click", () => installUpdate().catch((err) => toast(err.message)));
@@ -7685,10 +9026,23 @@
           toast("Copied " + state.project.path);
         },
         "show-welcome": () => { showWelcome(); },
-        "delete-project": deleteProject
+        "delete-project": deleteProject,
+        "sb-build": () => runSmartBuild({ clean: false, compileOnly: true }),
+        "sb-clean": () => runSmartBuild({ clean: true, compileOnly: true }),
+        "sb-verify": openVerifyModal,
+        "sb-export": openExportStandardModal,
+        "sb-toggle-mode": toggleBuildMode
       }[act];
       if (action) Promise.resolve(action()).catch((err) => toast(err.message));
     });
+    if ($("sb-mode-pill")) $("sb-mode-pill").addEventListener("click", () => toggleBuildMode().catch((e) => toast(e.message)));
+    if ($("sb-notice-dismiss")) $("sb-notice-dismiss").addEventListener("click", hideSmartBuildNotice);
+    if ($("sb-run-last-good")) $("sb-run-last-good").addEventListener("click", () => runSmartBuild({ useLastGood: true }).catch((e) => toast(e.message)));
+    if ($("sb-verify-quick")) $("sb-verify-quick").addEventListener("click", () => openVerifyModal().catch((e) => toast(e.message)));
+    if ($("sb-export-quick")) $("sb-export-quick").addEventListener("click", () => openExportStandardModal().catch((e) => toast(e.message)));
+    if ($("sb-modal-close")) $("sb-modal-close").addEventListener("click", closeSmartBuildModal);
+    if ($("sb-modal-done")) $("sb-modal-done").addEventListener("click", closeSmartBuildModal);
+    if ($("sb-modal")) $("sb-modal").addEventListener("click", (e) => { if (e.target === $("sb-modal")) closeSmartBuildModal(); });
     if ($("menu-assist")) {
       $("menu-assist").addEventListener("click", (event) => {
         const tab = event.target.closest("[data-assist-tab]");
@@ -7813,31 +9167,18 @@
     $("scrim").addEventListener("click", closeDrawer);
     const ghSignIn = $("gh-oauth") || $("gh-signin");
     if (ghSignIn) ghSignIn.addEventListener("click", () => signIn());
-    $("gh-create-token").addEventListener("click", () => {
-      window.open(
-        "https://github.com/settings/tokens/new?description=Lark&scopes=repo",
-        "_blank",
-        "noopener"
-      );
-      $("gh-wait").textContent = "After GitHub shows the token, copy it, come back here, and paste it below.";
-      $("gh-token").focus();
-    });
-    $("gh-save").addEventListener("click", () => saveToken());
-    $("gh-token").addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        saveToken();
-      }
-    });
     $("gh-filter").addEventListener("input", renderRepoList);
     $("gh-forget").addEventListener("click", () => {
-      $("gh-token").value = "";
-      api("POST", "/api/github/token", { token: "" }).then(() => {
+      api("POST", "/api/github/logout", {}).then(() => {
         state.settings.tokenSet = false;
         state.settings.githubLogin = "";
         githubRepos = [];
         githubTarget = null;
         showGithub();
+        if (settingsView && isVirtualTab(state.active)) {
+          settingsView.syncFromPayload({ values: state.settings });
+        }
+        toast("Signed out of GitHub.");
       }).catch((err) => toast(err.message));
     });
     $("gh-push").addEventListener("click", () => pushProject(false));
@@ -7981,22 +9322,259 @@
       if (event.code === "Space" || event.key === " ") spaceHeld = false;
     });
     window.addEventListener("blur", () => { spaceHeld = false; });
+    function closeAllActiveOverlays() {
+      assistDragPayload = null;
+      clearAssistDropPreview();
+      if ($("sb-modal") && !$("sb-modal").hidden) { closeSmartBuildModal(); return true; }
+      if ($("tab-context") && !$("tab-context").hidden) { workspaceCtrl?.closeTabContextMenu(); return true; }
+      if (projectOverlayOpen()) { closeProjectOverlay(); return true; }
+      if (themeOverlayOpen()) { closeThemeOverlay(); return true; }
+      if ($("extras-panel") && !$("extras-panel").hidden) { closeExtras(); return true; }
+      if (scratchOpen()) { closeScratch(); return true; }
+      if ($("search-panel") && !$("search-panel").hidden) { closeProjectSearch(); return true; }
+      if (!$("palette").hidden) { $("palette").hidden = true; return true; }
+      if (!$("modal").hidden) { closeModal(null); return true; }
+      if (!$("drawer").hidden) { closeDrawer(); return true; }
+      if (document.querySelector(".popover:not([hidden])")) { closePopovers(); return true; }
+      return false;
+    }
+
+    function bindAllCommands() {
+      if (!window.LarkCommands) return;
+      const runCodeEditor = (fn) => {
+        const ed = activeCm();
+        if (ed) fn(ed);
+      };
+      window.LarkCommands.bindHandlers({
+        "file.new": () => createClass().catch((e) => toast(e.message)),
+        "file.open": () => openSingleFile().catch((e) => toast(e.message)),
+        "file.save": () => flushSaves().catch((e) => toast(e.message)),
+        "file.saveAll": () => flushSaves().catch((e) => toast(e.message)),
+        "file.close": () => activePath() && closeTab(activePath()),
+        "project.switch": () => openProjectOverlay(),
+        "project.new": () => newProject().catch((e) => toast(e.message)),
+        "project.import": () => openExistingFolder().catch((e) => toast(e.message)),
+        "project.export": () => downloadZip(),
+        "file.quickOpen": () => openPalette("open"),
+        "file.rename": () => {
+          const target = state.selected || state.active;
+          if (target) renamePath(target).catch((e) => toast(e.message));
+        },
+        "tab.next": () => {
+          if (state.open.length < 2) return;
+          const idx = Math.max(0, state.open.indexOf(state.active));
+          openPath(state.open[(idx + 1) % state.open.length]);
+        },
+        "tab.prev": () => {
+          if (state.open.length < 2) return;
+          const idx = Math.max(0, state.open.indexOf(state.active));
+          openPath(state.open[(idx - 1 + state.open.length) % state.open.length]);
+        },
+        "tab.reopen": () => {
+          const last = (state.closedTabs || []).shift();
+          if (last && fileByPath(last)) openPath(last);
+        },
+        "edit.find": () => runCodeEditor((ed) => ed.execCommand("find")),
+        "edit.replace": () => runCodeEditor((ed) => ed.execCommand("replace")),
+        "edit.duplicateLine": () => runCodeEditor((ed) => {
+          const cur = ed.getCursor();
+          const line = ed.getLine(cur.line);
+          ed.replaceRange("\n" + line, { line: cur.line, ch: line.length });
+          ed.setCursor({ line: cur.line + 1, ch: cur.ch });
+        }),
+        "edit.toggleComment": () => runCodeEditor((ed) => ed.execCommand("toggleComment")),
+        "edit.moveLineUp": () => runCodeEditor((ed) => {
+          const cur = ed.getCursor();
+          if (cur.line <= 0) return;
+          const a = ed.getLine(cur.line - 1);
+          const b = ed.getLine(cur.line);
+          ed.operation(() => {
+            ed.replaceRange(b + "\n" + a, { line: cur.line - 1, ch: 0 }, { line: cur.line, ch: b.length });
+            ed.setCursor({ line: cur.line - 1, ch: cur.ch });
+          });
+        }),
+        "edit.moveLineDown": () => runCodeEditor((ed) => {
+          const cur = ed.getCursor();
+          if (cur.line >= ed.lineCount() - 1) return;
+          const a = ed.getLine(cur.line);
+          const b = ed.getLine(cur.line + 1);
+          ed.operation(() => {
+            ed.replaceRange(b + "\n" + a, { line: cur.line, ch: 0 }, { line: cur.line + 1, ch: b.length });
+            ed.setCursor({ line: cur.line + 1, ch: cur.ch });
+          });
+        }),
+        "edit.beautify": () => beautifyActiveFile(),
+        "edit.goToLine": () => runCodeEditor((ed) => ed.execCommand("jumpToLine")),
+        "edit.deleteLine": () => runCodeEditor((ed) => ed.execCommand("deleteLine")),
+        "edit.findNext": () => runCodeEditor((ed) => ed.execCommand("findNext")),
+        "edit.findPrev": () => runCodeEditor((ed) => ed.execCommand("findPrev")),
+        "code.quickFix": () => triggerQuickFixAtCursor(),
+        "code.quickFixAll": () => window.LarkQuickFixUI && window.LarkQuickFixUI.openFixAllModal(state.active || ""),
+        "code.smartExplain": () => explainCurrentErrorAtCursor(),
+        "code.autocomplete": () => runCodeEditor((ed) => CodeMirror.showHint(ed, completeHintFull, { completeSingle: false, closeOnUnfocus: true })),
+        "code.goToDefinition": () => goToDefinition().catch((e) => toast(e.message)),
+        "code.renameSymbol": () => renameSymbol().catch((e) => toast(e.message)),
+        "code.findReferences": () => findUsagesAtCursor().catch((e) => toast(e.message)),
+        "code.viewDocs": () => runAssist("explain").catch((e) => toast(e.message)),
+        "code.nextDiagnostic": () => {
+          const list = allProblems();
+          if (!list.length) return;
+          const idx = ((state._probIdx || 0)) % list.length;
+          state._probIdx = idx + 1;
+          jumpTo(list[idx].file, list[idx].line, list[idx].column || 1);
+        },
+        "code.prevDiagnostic": () => {
+          const list = allProblems();
+          if (!list.length) return;
+          const idx = ((state._probIdx || 0) - 1 + list.length) % list.length;
+          state._probIdx = idx;
+          jumpTo(list[idx].file, list[idx].line, list[idx].column || 1);
+        },
+        "code.organizeImports": () => organizeActiveFileImports().catch((e) => toast(e.message)),
+        "code.extractMethod": () => extractMethodAtSelection().catch((e) => toast(e.message)),
+        "code.introduceVar": () => introduceVarAtSelection().catch((e) => toast(e.message)),
+        "code.matchingBrace": () => jumpMatchingBrace(),
+        "code.restartIntel": () => api("POST", "/api/intel/restart", {}).then(() => {
+          toast("Java language engine restarted.");
+          return runCompileCheck();
+        }).catch((e) => toast(e.message)),
+        "code.restoreDismissed": () => {
+          if (window.LarkIntel && state.project) {
+            window.LarkIntel.Dismissals.restoreForProject(state.project.id);
+            window.LarkIntel.FailedFixes.clearAll();
+            renderProblems();
+            if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+            toast("Restored dismissed suggestions.");
+          }
+        },
+        "run.start": {
+          when: () => !($("run") && $("run").textContent.includes("Stop")),
+          run: () => (scratchOpen() ? runScratch() : run()).catch((e) => toast(e.message))
+        },
+        "run.stop": {
+          when: () => $("run") && $("run").textContent.includes("Stop") && state.job && !state.job.done,
+          run: () => api("POST", "/api/run/" + state.job.id + "/stop", {}).catch((e) => toast(e.message))
+        },
+        "build.compile": () => runSmartBuild({ clean: false, compileOnly: true }).catch((e) => toast(e.message)),
+        "build.cleanRebuild": () => runSmartBuild({ clean: true, compileOnly: true }).catch((e) => toast(e.message)),
+        "build.verify": () => openVerifyModal().catch((e) => toast(e.message)),
+        "build.exportStandard": () => openExportStandardModal().catch((e) => toast(e.message)),
+        "build.toggleMode": () => toggleBuildMode().catch((e) => toast(e.message)),
+        "build.runLastGood": () => runSmartBuild({ useLastGood: true }).catch((e) => toast(e.message)),
+        "debug.start": () => startDebug().catch((e) => toast(e.message)),
+        "debug.toggleBreakpoint": () => runCodeEditor((ed) => toggleBreakpoint(activePath(), ed.getCursor().line + 1, ed)),
+        "debug.stepOver": () => debugCommand("next").catch((e) => toast(e.message)),
+        "debug.stepInto": () => debugCommand("step").catch((e) => toast(e.message)),
+        "debug.stepOut": () => debugCommand("step up").catch((e) => toast(e.message)),
+        "debug.continue": () => debugCommand("cont").catch((e) => toast(e.message)),
+        "workbench.commandPalette": () => openPalette("commands"),
+        "view.explorer": () => workspaceCtrl?.toggleActivity("explorer"),
+        "view.search": () => workspaceCtrl?.toggleActivity("search"),
+        "view.bookmarks": () => workspaceCtrl?.toggleActivity("bookmarks"),
+        "view.outline": () => workspaceCtrl?.toggleActivity("outline"),
+        "view.toggleSidebar": () => toggleFiles(),
+        "bookmarks.toggle": () => toggleBookmark(activeCm(), activePath()),
+        "view.toggleTerminal": () => {
+          const collapsed = $("center").classList.contains("console-collapsed");
+          if (collapsed) {
+            showConsoleTab("terminal");
+            setConsoleOpen(true);
+          } else {
+            setConsoleOpen(false);
+          }
+        },
+        "view.splitEditor": () => toggleSplit(),
+        "view.focusMode": () => {
+          if (!workspaceCtrl) return;
+          const cur = workspaceCtrl.getState().workspaceMode;
+          workspaceCtrl.applyMode(cur === "focus" ? "developer" : "focus", true);
+        },
+        "view.modeEssential": () => workspaceCtrl?.applyMode("essential", true),
+        "view.modeDeveloper": () => workspaceCtrl?.applyMode("developer", true),
+        "view.fullscreen": () => $("console-fullscreen")?.click(),
+        "view.resetLayout": () => $("layout-reset-btn")?.click(),
+        "workbench.closePopup": () => closeAllActiveOverlays(),
+        "tools.github": () => openDrawer(),
+        "tools.share": () => $("share-open")?.click(),
+        "tools.scratch": () => toggleScratch(),
+        "tools.uml": () => document.querySelector('[data-extra="uml"]')?.click(),
+        "tools.flow": () => openFlow(null, true),
+        "tools.assign": () => document.querySelector('[data-extra="assign"]')?.click(),
+        "tools.codeImage": () => exportCodeImage().catch((e) => toast(e.message)),
+        "workbench.settings": () => openSettingsTab({ focusSearch: true }),
+        "workbench.themes": () => (themeOverlayOpen() ? closeThemeOverlay() : openThemeOverlay()),
+        "workbench.help": () => $("help")?.click()
+      }, {
+        isDebugActive: () => Boolean(state.debug && !state.debug.done),
+        isModalOpen: () => Boolean($("modal") && !$("modal").hidden),
+        isPaletteOpen: () => Boolean($("palette") && !$("palette").hidden),
+        isSettingsOpen: () => isVirtualTab(state.active)
+      });
+    }
+
+    if (window.LarkWorkspace) {
+      workspaceCtrl = window.LarkWorkspace.createWorkspaceController({
+        api,
+        toast,
+        closePopovers,
+        togglePopover,
+        setConsoleOpen,
+        showConsoleTab,
+        jumpTo,
+        legacyPaletteEntries: paletteEntries,
+        getProject: () => state.project,
+        getFiles: () => state.files,
+        getActivePath: () => state.active,
+        areBreadcrumbsEnabled: () => !state.settings || state.settings.breadcrumbs !== false,
+        openSettingsTab,
+        closeSettingsTab,
+        isSettingsTabActive: () => isVirtualTab(state.active),
+        onWorkspaceModeChange: () => {
+          if (settingsView && isVirtualTab(state.active)) settingsView.syncFromPayload({ values: state.settings });
+        },
+        getOutlineItems: () => {
+          const f = state.active && !isVirtualTab(state.active) ? fileByPath(state.active) : null;
+          return f && f.path.endsWith(".java") ? (parsedFile(f).symbols || []) : [];
+        },
+        refreshEditors: refreshAllEditors,
+        resetPanels: () => {
+          localStorage.removeItem("lark-panels");
+          restorePanels();
+          setSplit(false, "a");
+          setConsoleOpen(false);
+        },
+        onTabAction: (act, path) => {
+          if (act === "close") closeTab(path);
+          else if (act === "close-others") {
+            state.open.filter((p) => p !== path).forEach((p) => closeTab(p));
+            openPath(path);
+          } else if (act === "close-saved") {
+            state.open.filter((p) => !isVirtualTab(p) && !state.dirty.has(p)).forEach((p) => closeTab(p));
+          } else if (isVirtualTab(path)) {
+            return;
+          } else if (act === "copy-path") {
+            navigator.clipboard?.writeText(path).then(() => toast("Copied " + path));
+          } else if (act === "reveal" && state.project) {
+            api("POST", "/api/project/reveal", { project: state.project.id, file: path }).catch((e) => toast(e.message));
+          } else if (act === "split") {
+            if (!state.split) setSplit(true);
+            openPath(path, { side: "b" });
+          }
+        }
+      });
+      bindAllCommands();
+    }
+
     window.addEventListener("keydown", (event) => {
-      const key = event.key.toLowerCase();
       if (event.key === "Escape") {
-        assistDragPayload = null;
-        clearAssistDropPreview();
-        if (projectOverlayOpen()) { closeProjectOverlay(); return; }
-        if (themeOverlayOpen()) { closeThemeOverlay(); return; }
-        if ($("extras-panel") && !$("extras-panel").hidden) { closeExtras(); return; }
-        if (scratchOpen()) { closeScratch(); return; }
-        if ($("search-panel") && !$("search-panel").hidden) { closeProjectSearch(); return; }
-        if (!$("palette").hidden) { $("palette").hidden = true; return; }
-        if (!$("modal").hidden) { closeModal(null); return; }
-        if (!$("drawer").hidden) { closeDrawer(); return; }
-        closePopovers();
+        if (closeAllActiveOverlays()) return;
+        if (workspaceCtrl && workspaceCtrl.getState().workspaceMode === "focus") {
+          workspaceCtrl.applyMode("developer", true);
+          return;
+        }
       }
-      if (themeOverlayOpen() && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (themeOverlayOpen() && !event.ctrlKey && !event.metaKey && !event.altKey
+          && !(event.target && event.target.matches && event.target.matches("input, select, textarea"))) {
         if (event.key === "ArrowLeft") {
           event.preventDefault();
           cycleTheme(-1);
@@ -8008,96 +9586,40 @@
           return;
         }
       }
-      if ((event.ctrlKey || event.metaKey) && event.shiftKey && key === "f") {
-        event.preventDefault();
-        openProjectSearch();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.altKey && key === "m") {
-        if (!$("modal").hidden || isDialogTyping()) return;
-        event.preventDefault();
-        extractMethodAtSelection().catch((err) => toast(err.message));
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.altKey && key === "v") {
-        if (!$("modal").hidden || isDialogTyping()) return;
-        event.preventDefault();
-        introduceVarAtSelection().catch((err) => toast(err.message));
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-        if (!$("modal").hidden || isDialogTyping()) return;
-        event.preventDefault();
-        if (scratchOpen()) runScratch().catch((err) => toast(err.message));
-        else run().catch((err) => toast(err.message));
-        return;
-      }
-      if (event.code === "Space" || event.key === " ") spaceHeld = true;
-      if (spaceHeld && (event.key === "." || event.code === "Period")
-          && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        if (!$("modal").hidden) return;
-        event.preventDefault();
-        toggleScratch();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && key === "s") {
-        event.preventDefault();
-        flushSaves().catch((err) => toast(err.message));
-        return;
-      }
-      // Shift+Alt+F (VS Code) or Ctrl+Alt+L (IntelliJ) — beautify
-      if ((event.altKey && event.shiftKey && key === "f")
-          || ((event.ctrlKey || event.metaKey) && event.altKey && key === "l")) {
-        if (!$("modal").hidden || isDialogTyping()) return;
-        event.preventDefault();
-        beautifyActiveFile();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && (event.key === "=" || event.key === "+" || event.code === "Equal")) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "=" || event.key === "+" || event.code === "Equal")) {
         event.preventDefault();
         bumpZoom(5);
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && (event.key === "-" || event.code === "Minus")) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "-" || event.code === "Minus")) {
         event.preventDefault();
         bumpZoom(-5);
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && (key === "0" || event.code === "Digit0")) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "0" || event.code === "Digit0")) {
         event.preventDefault();
         if (event.shiftKey) resetDisplaySize();
         else applyDisplay({ zoom: 100 }, true);
         return;
       }
-      if (isTyping(event.target)) return;
-      if ((event.ctrlKey || event.metaKey) && key === "p") {
-        event.preventDefault();
-        openPalette("open");
-      } else if ((event.ctrlKey || event.metaKey) && (key === "\\" || event.code === "Backslash")) {
-        event.preventDefault();
-        toggleSplit();
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === "Enter" && scratchOpen() && $("modal").hidden) {
+        if (!event.target.matches("input, select, #stdin")) {
+          event.preventDefault();
+          runScratch().catch((err) => toast(err.message));
+          return;
+        }
+      }
+      if (event.code === "Space" || event.key === " ") spaceHeld = true;
+      if (spaceHeld && (event.key === "." || event.code === "Period")
+          && !event.ctrlKey && !event.metaKey && !event.altKey && $("modal").hidden) {
+        if (!(event.target && event.target.matches && event.target.matches("input, select, #stdin"))) {
+          event.preventDefault();
+          toggleScratch();
+          return;
+        }
+      }
+      if (window.LarkCommands && window.LarkCommands.dispatchKeyEvent(event)) {
         return;
-      } else if ((event.ctrlKey || event.metaKey) && key === "b") {
-        event.preventDefault();
-        toggleFiles();
-      } else if (event.key === "F12" && !event.shiftKey) {
-        event.preventDefault();
-        goToDefinition().catch((err) => toast(err.message));
-      } else if (event.key === "F12" && event.shiftKey) {
-        event.preventDefault();
-        findUsagesAtCursor().catch((err) => toast(err.message));
-      } else if (event.key === "F2") {
-        event.preventDefault();
-        renameSymbol().catch((err) => toast(err.message));
-      } else if (event.key === "F5") {
-        event.preventDefault();
-        startDebug().catch((err) => toast(err.message));
-      } else if (event.key === "F8" && state.debug && !state.debug.done) {
-        event.preventDefault();
-        debugCommand("cont").catch((err) => toast(err.message));
-      } else if (event.key === "F7" && state.debug && !state.debug.done) {
-        event.preventDefault();
-        debugCommand("step").catch((err) => toast(err.message));
       }
     });
     window.addEventListener("resize", () => {
@@ -8213,16 +9735,11 @@
   }
 
   async function checkUpdates(manual) {
-    const status = $("setting-update-status");
+    const statusEl = $("settings-view") ? $("settings-view").querySelector(".sv-update-status") : null;
     try {
-      if (manual && $("setting-update-feed") && state.settings) {
-        const feed = $("setting-update-feed").value.trim();
-        if (feed !== (state.settings.updateFeed || "")) {
-          state.settings = await api("PUT", "/api/settings", { updateFeed: feed });
-        }
-      }
       const info = await api("GET", "/api/update/check");
-      if (status) status.textContent = info.message || "";
+      lastUpdateStatusText = info.message || "Lark is up to date.";
+      if (statusEl) statusEl.textContent = lastUpdateStatusText;
       if (info.available) showUpdateBanner(info);
       else {
         hideUpdateBanner();
@@ -8230,7 +9747,8 @@
       }
       return info;
     } catch (err) {
-      if (status) status.textContent = err.message;
+      lastUpdateStatusText = err.message || "Update check failed.";
+      if (statusEl) statusEl.textContent = lastUpdateStatusText;
       if (manual) toast(err.message);
       return null;
     }
@@ -8653,11 +10171,176 @@
     }
   }
 
+  function applyAllPanelScalesFromSettings() {
+    if (!state.settings) return;
+    const map = [
+      ["files", "scaleFiles"],
+      ["outline", "scaleOutline"],
+      ["console", "scaleConsole"],
+      ["assist", "scaleAssist"]
+    ];
+    map.forEach(([panel, key]) => {
+      if (state.settings[key] != null) applyPanelScale(panel, state.settings[key]);
+    });
+  }
+
+  function applySingleSettingImmediate(key, val, allValues) {
+    if (!state.settings) state.settings = {};
+    state.settings[key] = val;
+    if (key === "fontSize" || key === "zoom" || key === "uiFontSize") {
+      applyDisplay({ [key]: val }, false);
+      return;
+    }
+    if (key === "scaleFiles" || key === "scaleOutline" || key === "scaleConsole" || key === "scaleAssist") {
+      const panelMap = { scaleFiles: "files", scaleOutline: "outline", scaleConsole: "console", scaleAssist: "assist" };
+      applyPanelScale(panelMap[key], val);
+      refreshAllEditors();
+      return;
+    }
+    if (["theme", "syntaxTheme", "accentColor", "themeSync", "lightThemePref", "darkThemePref"].includes(key)) {
+      themeDraft = null;
+      applyTheme(key === "theme" ? val : (state.settings.theme || "lark-dark"), false, allValues || state.settings);
+      return;
+    }
+    if (key === "simplifyCompilerOutput") {
+      consoleOutputModeOverride = null;
+      applyEditorPrefs({ simplifyCompilerOutput: !!val }, false);
+      return;
+    }
+    if (key === "defaultJvmArgs") {
+      state.settings.defaultJvmArgs = val || "";
+      if ($("args") && (!$("args").value || $("args").dataset.fromDefault === "1")) {
+        $("args").value = val || "";
+        $("args").dataset.fromDefault = "1";
+      }
+      return;
+    }
+    if (key === "defaultBuildMode") {
+      state.settings.defaultBuildMode = val === "standard" ? "standard" : "smartbuild";
+      syncSmartBuildUi();
+      runCompileCheck().catch(() => {});
+      return;
+    }
+    if (key === "terminalShell") {
+      state.settings.terminalShell = val || "auto";
+      if (state.terminal) toast("Shell preference updated — click Restart in Terminal to use it.");
+      return;
+    }
+    if (key === "terminalPrivateDefault") {
+      state.settings.terminalPrivateDefault = !!val;
+      if ($("terminal-sensitive")) $("terminal-sensitive").checked = !!val;
+      if ($("terminal-input")) $("terminal-input").type = val ? "password" : "text";
+      return;
+    }
+    applyEditorPrefs(Object.assign({}, allValues || state.settings, { [key]: val }), false);
+    if (["intelEnabled", "quickFixEnabled", "quickFixStrength", "intelQualitySuggestions", "intelUnusedImports"].includes(key)) {
+      setTimeout(() => {
+        renderProblems();
+        if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+        runCompileCheck().catch(() => {});
+      }, 40);
+    }
+  }
+
+  function createSettingsHost() {
+    return {
+      getWorkspaceValue: (key) => (key === "workspaceMode" && workspaceCtrl ? workspaceCtrl.getState().workspaceMode : undefined),
+      applyWorkspaceValue: (key, val) => { if (key === "workspaceMode" && workspaceCtrl) workspaceCtrl.applyMode(val, true); },
+      applySettingImmediate: applySingleSettingImmediate,
+      applyAllSettings: (allValues) => {
+        if (!state.settings) state.settings = {};
+        Object.assign(state.settings, allValues || {});
+        applyTheme(state.settings.theme || "lark-dark", false, state.settings);
+        applyDisplay(state.settings, false);
+        applyAllPanelScalesFromSettings();
+        applyEditorPrefs(state.settings, false);
+      },
+      saveSettingsPatch: async (batch) => {
+        const res = await api("PUT", "/api/settings", batch);
+        if (res && res.values) {
+          if (!state.settings) state.settings = {};
+          Object.assign(state.settings, res.values);
+        }
+        return res;
+      },
+      resetSettings: async (scope, target) => {
+        const res = await api("POST", "/api/settings/reset", { scope, target });
+        if (res && res.values) {
+          if (!state.settings) state.settings = {};
+          Object.assign(state.settings, res.values);
+        }
+        return res;
+      },
+      confirmAction: async ({ title, note, ok }) => Boolean(await formDialog({
+        title: title || "Confirm",
+        note: note || "",
+        ok: ok || "Confirm",
+        fields: []
+      })),
+      toast,
+      openChromaticStudio: () => openThemeOverlay(),
+      resetWorkspaceLayout: () => { if ($("layout-reset-btn")) $("layout-reset-btn").click(); },
+      openWelcome: () => showWelcome(),
+      getJavaProjectSummary: () => ({
+        projectName: state.project ? state.project.name : "",
+        buildMode: smartBuildMode(),
+        mainClass: state.project ? (state.project.mainClass || "") : "",
+        javaVersion: state.settings ? state.settings.javaVersion : "",
+        javaHome: state.settings ? state.settings.javaHome : ""
+      }),
+      toggleProjectBuildMode: async () => {
+        await toggleBuildMode();
+        if (settingsView && isVirtualTab(state.active)) {
+          settingsView.syncFromPayload({ values: state.settings });
+        }
+      },
+      verifyProject: () => openVerifyModal().catch((e) => toast(e.message)),
+      exportStandardJava: () => openExportStandardModal().catch((e) => toast(e.message)),
+      clearDismissedFixes: () => {
+        if (window.LarkIntel) {
+          window.LarkIntel.Dismissals.clearAll();
+          window.LarkIntel.FailedFixes.clearAll();
+        }
+        renderProblems();
+        if (window.LarkQuickFixUI && cm) window.LarkQuickFixUI.updateLightbulb(cm, state.active, allProblems());
+        toast("Cleared all dismissed and failed Quick Fix entries.");
+      },
+      restartIntelEngine: async () => {
+        await api("POST", "/api/intel/restart", {});
+        toast("Java intelligence engine restarted.");
+        await runCompileCheck();
+      },
+      getGithubSummary: () => ({
+        signedIn: Boolean(state.settings && state.settings.tokenSet),
+        login: state.settings?.githubLogin || "",
+        target: githubTarget ? `${githubTarget.owner}/${githubTarget.repo} (${githubTarget.branch || "main"})` : ""
+      }),
+      openGithubConnect: () => openDrawer(),
+      getUpdateStatus: () => lastUpdateStatusText || "Click Check now to inspect release feed.",
+      checkUpdates: () => checkUpdates(true),
+      fetchNativeStatus: () => api("GET", "/api/native/status"),
+      clearCaches: async (target) => {
+        const res = await api("POST", "/api/cache/clear", { target: target || "all" });
+        toast("Cleared cached project builds.");
+        return res;
+      },
+      getRecordingCmdId: () => workspaceCtrl?.getRecordingCmdId?.() || null,
+      toggleRecordShortcut: (cmdId, cb) => workspaceCtrl?.toggleRecordShortcut?.(cmdId, cb) || false,
+      setCustomShortcut: (cmdId, chord, cb) => workspaceCtrl?.setCustomShortcut?.(cmdId, chord, cb),
+      resetShortcut: (cmdId) => workspaceCtrl?.resetShortcut?.(cmdId),
+      resetAllShortcuts: () => workspaceCtrl?.resetAllShortcuts?.(),
+      persistShortcuts: () => workspaceCtrl?.persistShortcuts?.()
+    };
+  }
+
   async function boot() {
     await window.LarkBookmarkAnchor.ready;
     try {
       ensureEditor();
       bind();
+      if ($("args")) {
+        $("args").addEventListener("input", () => { $("args").dataset.fromDefault = "0"; });
+      }
       if ($("outdated-close")) {
         $("outdated-close").addEventListener("click", () => tryCloseOutdatedTab());
       }
@@ -8672,25 +10355,30 @@
       document.body.classList.toggle("edition-desktop", edition === "desktop");
       document.body.classList.toggle("edition-executable", edition === "executable");
       document.body.classList.toggle("edition-mobile", edition === "mobile");
-      applyTheme(state.settings.theme || "slate", false);
+      applyTheme(state.settings.theme || "lark-dark", false, state.settings);
       applyDisplay({
         fontSize: state.settings.fontSize || 14,
-        zoom: state.settings.zoom || 100
+        zoom: state.settings.zoom || 100,
+        uiFontSize: state.settings.uiFontSize || 16
       }, false);
+      applyAllPanelScalesFromSettings();
       loadRecent();
-      applyEditorPrefs({
-        fontFamily: state.settings.fontFamily || "jetbrains",
-        ligatures: state.settings.ligatures !== false,
-        indentSize: state.settings.indentSize || 4,
-        indentWithTabs: !!state.settings.indentWithTabs,
-        lineWrapping: !!state.settings.lineWrapping,
-        lineNumbers: state.settings.lineNumbers !== false,
-        trayOutlines: state.settings.trayOutlines !== false,
-        autoSave: state.settings.autoSave !== false,
-        autoSaveDelayMs: state.settings.autoSaveDelayMs || 800,
-        formatOnSave: !!state.settings.formatOnSave
-      }, false);
-      if ($("setting-update-feed")) $("setting-update-feed").value = state.settings.updateFeed || "";
+      applyEditorPrefs(state.settings, false);
+      if (state.settings.shareBird && window.LarkBirds?.save) {
+        window.LarkBirds.save(state.settings.shareBird);
+      }
+      if ($("args") && !$("args").value && state.settings.defaultJvmArgs) {
+        $("args").value = state.settings.defaultJvmArgs;
+        $("args").dataset.fromDefault = "1";
+      }
+      if ($("terminal-sensitive") && state.settings.terminalPrivateDefault) {
+        $("terminal-sensitive").checked = true;
+        if ($("terminal-input")) $("terminal-input").type = "password";
+      }
+      if (window.LarkSettingsView && $("settings-view")) {
+        settingsView = window.LarkSettingsView.createSettingsView(createSettingsHost());
+        settingsView.mount($("settings-view"), state.settings);
+      }
       showGithub();
       const version = (state.settings.javaVersion || "").split(".")[0];
       const bits = [];
@@ -8708,14 +10396,15 @@
       const skipWelcome = (() => {
         try { return localStorage.getItem("lark-skip-welcome") === "1"; } catch (e) { return false; }
       })();
-      const id = known(hash) ? hash : (skipWelcome && known(state.settings.lastProject) ? state.settings.lastProject : "");
+      const restoreLast = !state.settings || state.settings.restoreLastSession !== false;
+      const id = known(hash) ? hash : (restoreLast && skipWelcome && known(state.settings.lastProject) ? state.settings.lastProject : "");
       $("boot").hidden = true;
       const restored = await maybeRestoreRecovery();
       if (!restored) {
         if (id) {
           try { localStorage.setItem("lark-skip-welcome", "1"); } catch (e) {}
           await openProject(id);
-        } else if (state.projects.length && known(state.settings.lastProject) && skipWelcome) {
+        } else if (restoreLast && state.projects.length && known(state.settings.lastProject) && skipWelcome) {
           await openProject(state.settings.lastProject);
         } else {
           showWelcome();
@@ -8724,6 +10413,9 @@
       if (cm && state.active) {
         cm.refresh();
         cm.focus();
+      }
+      if (workspaceCtrl) {
+        await workspaceCtrl.init();
       }
       window.LarkEditorReady = true;
       document.dispatchEvent(new Event("lark-editor-ready"));

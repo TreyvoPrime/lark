@@ -1,0 +1,9 @@
+[package]
+name = "lark-account"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "lark_account"
+path = "src/lib.rs"
