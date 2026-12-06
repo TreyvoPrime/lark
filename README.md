@@ -1,10 +1,18 @@
-# Lark 4.9.1
+# Lark 5.0.0
 
 **A lightweight, local-first Java IDE powered by a hybrid Java + Rust native architecture.**
 
-Lark is a free, open-source Java development environment designed to be fast, approachable, and distraction-free—with integrated debugging, Quick Fix code intelligence, Chromatic Studio theming, real-time Lark Share collaboration, optional cross-device Lark Account synchronization, and a dedicated Rust Tao + Wry native desktop shell.
+Lark is a free, open-source Java development environment designed to be fast, approachable, and distraction-free—with integrated debugging, Quick Fix code intelligence, Chromatic Studio theming, drag-and-drop Lark Blocks, real-time Lark Share collaboration, optional cross-device Lark Account synchronization, and a dedicated Rust Tao + Wry native desktop shell.
 
-## What's New in 4.9.1
+## What's New in 5.0.0
+
+- **Lark Design System 2.0 (`web/css/design-system.css`, `web/js/menu-system.js`):** Centralized neutral surface, spacing, radius, border, and typography tokens across all themes with universal single-column keyboard-navigable menus (`ArrowUp`, `ArrowDown`, `ArrowRight`, `ArrowLeft`, `Home`, `End`, `Escape`).
+- **Universal Single-Column Menus:** Replaced legacy 2-column `.menu-panel-grid` popovers and the oversized Code Blocks dropdown across **Project**, **File**, **Tools**, **Layout** (with `Essential` / `Developer` mode cards), and **Code** (with context-aware disabled states and collapsible submenus).
+- **Dedicated Drag-and-Drop Lark Blocks Sidebar (`web/js/blocks-panel.js`):** Moved Java Code Blocks into a dedicated `#activity-rail` sidebar panel (`Alt+5`) with live search, Favorites, Recently Used, conceptual categories, descriptions, and direct `assist.js` drag-and-drop placement with atomic undo and automatic imports.
+- **Lark Home (`web/js/home.js`):** Replaced the static `Lark 4.0` welcome screen with a dynamic workspace launcher featuring the installed version (`5.0.0`), Continue Working card, Quick Start actions, searchable/pinnable/deduplicated Recent Projects, What's New, dismissible Discover Lark pills, optional Account chip, and startup workspace restore toggle.
+- **Lark Share Collaboration Hub (`web/js/share.js`):** Modernized the disconnected hub view with primary **Host Session** and **Join Session** cards alongside Nearby Sessions, Friends, Connection, and Diagnostics.
+
+## Previous 4.9.1 Highlights
 
 - **Rust Native Desktop Shell (`native/lark-desktop-shell`):** Embedded WebView2/WKWebView/WebKitGTK application window via `tao` + `wry`, replacing browser `--app` launches with Win32 AUMID identity, single-instance guard, DWM dark/light titlebar theming, Win32 Job Object backend process lifecycle ownership, persistent window bounds (`window-state.json`), and actionable WebView2/backend recovery dialogs.
 - **Browser PKCE Sign-In & Account Creation Reliability:** Added non-blocking OAuth loopback polling (`account.oauthStart` / `account.oauthPoll` / `account.oauthCancel`), preflight `/health` check before opening the browser, complete `GET/POST /v1/auth/oauth/authorize` + `POST /v1/auth/oauth/token` handlers in both `lark-account-server` and `lark-account-dev-server.cjs`, friendly network/TLS/validation diagnostics, and configurable Account Server URL.

@@ -1,31 +1,42 @@
 {
-  "version": "4.9.1",
-  "notes": "Lark 4.9.1 adds the Rust Tao+Wry native desktop shell (WebView2), fixes Browser PKCE OAuth and account creation, hardens settings & layout persistence, fixes tab bar scrollbar overlap, and fixes terminal fullscreen closing.",
+  "version": "5.0.0",
+  "notes": "Lark 5.0.0: Design System 2.0, scalable Blocks Library, Lark Home, Share Hub & web.lark.rocks accounts.",
   "page": "https://treyvoprime.github.io/lark-download/",
   "downloads": {
-    "windows": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "mac": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "linux": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "any": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "desktop": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "desktop-windows": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "desktop-mac": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "desktop-linux": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-update.zip",
-    "executable": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-executable-update.zip",
-    "executable-windows": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-executable-update.zip"
+    "windows": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "mac": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "linux": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "any": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "desktop": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "desktop-windows": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "desktop-mac": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "desktop-linux": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-update.zip",
+    "executable": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-executable-update.zip",
+    "executable-windows": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-executable-update.zip"
   },
   "desktop": {
-    "windows": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/LarkDesktopSetup.exe",
-    "windows-zip": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-windows.zip",
-    "mac": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-mac.zip",
-    "linux": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-desktop-linux.zip"
+    "windows": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/LarkDesktopSetup.exe",
+    "windows-zip": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-windows.zip",
+    "mac": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-mac.zip",
+    "linux": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-desktop-linux.zip"
   },
   "executable": {
-    "windows": "https://github.com/TreyvoPrime/lark/releases/download/v4.9.1/lark-executable-windows.zip"
+    "windows": "https://github.com/TreyvoPrime/lark/releases/download/v5.0/lark-executable-windows.zip"
   },
   "sha256": {
-    "desktop": "c7f1593f3acee0afa9ddcf3378fbec3cac99d68333c8199997995bf22a83825a",
-    "executable": "821369d8a60eb9dd29001b1982128c3ea9d8d6d58601529e43d030b17e40e841",
-    "setup": "7b315b81e24cb2f82d55a857d151562ded6146f5e9e42b7232ae87646a78204e"
+    "any": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "windows": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "mac": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "linux": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "desktop": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "desktop-windows": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "desktop-mac": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "desktop-linux": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "lark-desktop-update.zip": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "lark-update.zip": "58ead15508d8e2044183b3796c30bbffd1feda5d93d6ec90f7d01ef14c4d383f",
+    "executable": "62f276c307ef17a5fa4165e5f3c31ed6b4ca330c1014af10724d02d3384469e4",
+    "executable-windows": "62f276c307ef17a5fa4165e5f3c31ed6b4ca330c1014af10724d02d3384469e4",
+    "lark-executable-update.zip": "62f276c307ef17a5fa4165e5f3c31ed6b4ca330c1014af10724d02d3384469e4",
+    "LarkDesktopSetup.exe": "5633359677fdc365f776b1a4c7cf343ede0c61acf2bddf22f9c0c416832ddd09"
   }
 }

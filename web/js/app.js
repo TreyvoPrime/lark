@@ -3466,10 +3466,67 @@
     for (const ed of [cm, cmB]) if (ed && ed._larkMinimap) ed._larkMinimap.cancel();
     welcome.hidden = false;
     state.active = null;
+    setConsoleOpen(false);
     updateEditorBreadcrumbs(null, null);
     renderTabs();
-    renderWelcomeRecent();
-    $("status-path").textContent = "Welcome";
+    const hasProj = !!state.project;
+    if ($("run")) $("run").disabled = !hasProj;
+    if ($("debug")) $("debug").disabled = !hasProj;
+    if (window.LarkHome && typeof window.LarkHome.renderHome === "function") {
+      window.LarkHome.renderHome(welcome, {
+        settings: state.settings,
+        projects: state.projects,
+        openProject: (id) => openProject(id).catch((err) => toast(err.message)),
+        revealProject: (p) => api("POST", "/api/project/reveal", { project: typeof p === "string" ? p : p.id }).catch((err) => toast(err.message)),
+        runAction: (act) => {
+          if (act === "open-file") {
+            window.LarkCommands?.execute("file.open");
+            return;
+          }
+          if (act === "github") {
+            $("gh")?.click();
+            return;
+          }
+          const btn = document.querySelector(`#menu-project [data-act="${act}"]`);
+          if (btn) btn.click();
+          else if (act === "new-project") newProject().catch((e) => toast(e.message));
+          else if (act === "import-folder") importFolder().catch((e) => toast(e.message));
+          else if (act === "import-zip") importZip().catch((e) => toast(e.message));
+        },
+        discoverAction: (act) => {
+          if (act === "blocks") {
+            if (!state.active && state.files.length) openPath(state.files[0].path);
+            openBlocksLibrary();
+          } else if (act === "quickFix") {
+            if (!state.active && state.files.length) openPath(state.files[0].path);
+            window.LarkCommands?.execute("code.quickFix");
+          } else if (act === "smartExplain") {
+            if (!state.active && state.files.length) openPath(state.files[0].path);
+            window.LarkCommands?.execute("code.smartExplain");
+          } else if (act === "flow") window.LarkCommands?.execute("tools.flow");
+          else if (act === "uml") window.LarkCommands?.execute("tools.uml");
+          else if (act === "assign") window.LarkCommands?.execute("tools.assign");
+          else if (act === "share") $("share-open")?.click();
+          else if (act === "settings") openSettingsTab();
+        },
+        openChangelog: () => {
+          formDialog({
+            title: `What's New in Lark ${state.settings?.version || "5.0.0"}`,
+            ok: "Close",
+            note: "• Design System 2.0: Single-column Project, File, Code, Tools, and Layout menus with keyboard navigation.\n• Scalable Lark Blocks Library: Two-pane category browser with search, favorites, preview, and full-area green drag preview.\n• Lark Home & Glare Removal: Calm asymmetric workspace launcher and uniform neutral surfaces across all themes.\n• Lark Share Collaboration Hub: Streamlined Host, Join, Nearby Sessions, and active session status.",
+            fields: [],
+          }).catch(() => {});
+        },
+        openAccountSettings: () => openSettingsTab("account"),
+        setRestoreOnStartup: (v) => {
+          state.settings.restoreLastSession = !!v;
+          api("POST", "/api/settings", { restoreLastSession: !!v }).catch(() => {});
+        },
+      });
+    } else {
+      renderWelcomeRecent();
+    }
+    $("status-path").textContent = "Lark Home";
     document.title = "Lark";
   }
 
@@ -3477,6 +3534,8 @@
     const welcome = $("welcome");
     if (welcome) welcome.hidden = true;
     if ($("editors-row")) $("editors-row").hidden = false;
+    if ($("run")) $("run").disabled = !state.project;
+    if ($("debug")) $("debug").disabled = !state.project;
   }
 
   function renderWelcomeRecent() {
@@ -4677,7 +4736,7 @@
     }
   ];
 
-  const ASSIST_MEMBER_IDS = { main: true };
+  const ASSIST_MEMBER_IDS = { main: true, equalshash: true, tostring: true, javadoc: true };
   const ASSIST_IMPORTS = {
     scanner: ["java.util.Scanner"],
     tryr: ["java.util.Scanner"],
@@ -4690,6 +4749,7 @@
     sentinel: ["java.util.Scanner"],
     arrfill: ["java.util.Scanner"],
     matfill: ["java.util.Scanner"],
+    equalshash: ["java.util.Objects"],
     fileio: []
   };
 
@@ -7101,6 +7161,96 @@
     cm.focus();
   }
 
+  function openBlocksLibrary() {
+    const libEl = $("blocks-library");
+    if (!libEl || !window.LarkBlocksLibrary) return;
+    const wasOpen = !libEl.hidden;
+    closePopovers();
+    if (wasOpen) return;
+    if (!libEl._blocksLib) {
+      libEl._blocksLib = window.LarkBlocksLibrary.createBlocksLibrary({
+        getBlockMeta: (id) => assistBlockMeta(id),
+        hasSelection: () => {
+          const ed = activeCm() || cm;
+          return !!(ed && !ed.getOption("readOnly") && ed.somethingSelected() && ed.listSelections().length === 1);
+        },
+        insertBlock: (idOrMeta, replace = false) => {
+          const meta = typeof idOrMeta === "string" ? assistBlockMeta(idOrMeta) : idOrMeta;
+          const editor = activeCm() || cm;
+          if (!meta || !editor) return false;
+          clearAssistDropPreview();
+          if (replace) {
+            if (!editor.somethingSelected()) {
+              toast("Select code in the editor first.");
+              return false;
+            }
+            if (insertAssistBlock(editor, editor.getCursor("from"), meta, true)) {
+              closePopovers();
+              toast("Replaced selection with " + meta.label + ".");
+              return true;
+            }
+            return false;
+          }
+          const target = resolveAssistTarget(editor, editor.getCursor(), meta.place);
+          if (!target) {
+            toast("Open a Java class first.");
+            return false;
+          }
+          if (insertAssistBlock(editor, target, meta, false)) {
+            closePopovers();
+            toast("Inserted " + meta.label + ".");
+            return true;
+          }
+          return false;
+        },
+        copyBlock: async (meta) => {
+          try {
+            await navigator.clipboard.writeText(meta.code);
+            toast("Copied " + meta.label + ".");
+          } catch (err) {
+            toast("Clipboard unavailable: " + err.message);
+          }
+        },
+        customizeBlock: () => {
+          closePopovers();
+          runAssist("homework").catch((e) => toast(e.message));
+        },
+        onDragStart: (idOrMeta, event) => {
+          const meta = typeof idOrMeta === "string" ? assistBlockMeta(idOrMeta) : idOrMeta;
+          if (!meta) return;
+          assistDidDrag = true;
+          assistDragPayload = meta;
+          document.body.classList.add("assist-dragging");
+          try {
+            event.dataTransfer.effectAllowed = "copy";
+            event.dataTransfer.setData("text/lark-assist", JSON.stringify(meta));
+            event.dataTransfer.setData("text/plain", meta.code);
+            if (typeof event.dataTransfer.setDragImage === "function") {
+              const pill = document.createElement("div");
+              const lines = String(meta.code || "").replace(/\n$/, "").split("\n").length;
+              pill.textContent = `${meta.label} · ${lines} line${lines === 1 ? "" : "s"}`;
+              pill.style.cssText = "position:fixed;top:-9999px;left:-9999px;padding:5px 10px;border-radius:6px;background:#1e2923;color:#7ee2a8;border:1px solid #2f9e5c;font:600 12px/1.2 sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.3);";
+              document.body.appendChild(pill);
+              event.dataTransfer.setDragImage(pill, 12, 12);
+              setTimeout(() => pill.remove(), 0);
+            }
+          } catch (_) {}
+        },
+        onDragEnd: () => {
+          clearAssistDropPreview();
+          assistDragPayload = null;
+          document.body.classList.remove("assist-dragging");
+          setTimeout(() => { assistDidDrag = false; }, 0);
+        },
+        onResize: () => placePopover(libEl, $("java-assist") || document.body),
+        onClose: () => closePopovers(),
+      });
+    }
+    libEl.hidden = false;
+    libEl._blocksLib.mount(libEl);
+    placePopover(libEl, $("java-assist") || document.body);
+  }
+
   function closePopovers() {
     assistDragPayload = null;
     document.body.classList.remove("assist-dragging");
@@ -7117,9 +7267,44 @@
     const willOpen = pop.hidden;
     closePopovers();
     if (!willOpen) return;
+    if (window.LarkMenuSystem && typeof window.LarkMenuSystem.collapseSubmenus === "function") {
+      window.LarkMenuSystem.collapseSubmenus(pop);
+    }
+    if (pop.id === "menu-project") {
+      if ($("proj-menu-name")) $("proj-menu-name").textContent = state.project ? state.project.name : "Project";
+      if ($("proj-menu-meta")) {
+        $("proj-menu-meta").textContent = state.project
+          ? (state.project.mainClass ? `Main: ${state.project.mainClass}` : "Java workspace")
+          : "No active workspace";
+      }
+    }
+    if (pop.id === "menu-layout") {
+      const shell = $("shell");
+      const center = $("center");
+      const sidebarShown = shell ? !shell.classList.contains("files-collapsed") : true;
+      const termShown = center ? !center.classList.contains("console-collapsed") : false;
+      const mode = workspaceCtrl?.getState?.()?.workspaceMode || "developer";
+      const sbLbl = $("layout-sidebar-item")?.querySelector(".lark-menu-label");
+      const termLbl = $("layout-terminal-item")?.querySelector(".lark-menu-label");
+      const focusItem = $("layout-focus-item");
+      const themeLbl = $("layout-theme-label");
+      if (sbLbl) sbLbl.textContent = `Sidebar · ${sidebarShown ? "Shown" : "Hidden"}`;
+      if (termLbl) termLbl.textContent = `Bottom Panel · ${termShown ? "Shown" : "Hidden"}`;
+      if (focusItem) focusItem.classList.toggle("is-active", mode === "focus");
+      if (themeLbl) {
+        const activeThemeName = $("status-theme-pill")?.textContent || "Lark Dark";
+        themeLbl.textContent = `Themes (${activeThemeName})…`;
+      }
+    }
     if (pop.id === "menu-assist") {
-      setAssistTab("blocks");
-      renderAssistBlocks();
+      const hasJava = !!(state.active && !isVirtualTab(state.active) && state.active.endsWith(".java"));
+      pop.querySelectorAll("[data-cmd], [data-assist]").forEach((btn) => {
+        if (btn.dataset.assist === "open-blocks-library") {
+          btn.disabled = false;
+          return;
+        }
+        btn.disabled = !hasJava;
+      });
     }
     pop.hidden = false;
     button.setAttribute("aria-expanded", "true");
@@ -7134,10 +7319,12 @@
     // Hybrid panels keep a tighter height so they scroll instead of filling the screen.
     const viewMaxH = window.innerHeight - pad * 2;
     const viewMaxW = window.innerWidth - pad * 2;
-    const panelCap = pop.classList.contains("menu-panel")
-      ? (pop.classList.contains("menu-panel-assist") ? 680
-        : pop.classList.contains("menu-panel-sm") ? 420 : 560)
-      : viewMaxH;
+    const panelCap = pop.classList.contains("lark-menu")
+      ? 600
+      : pop.classList.contains("menu-panel")
+        ? (pop.classList.contains("menu-panel-assist") ? 680
+          : pop.classList.contains("menu-panel-sm") ? 420 : 560)
+        : viewMaxH;
     pop.style.maxWidth = viewMaxW + "px";
     pop.style.maxHeight = Math.min(panelCap, viewMaxH) + "px";
     // Measure after show; clamp so controls never leave the viewport.
@@ -9091,6 +9278,10 @@
         const act = btn && btn.dataset.assist;
         if (!act) return;
         closePopovers();
+        if (act === "open-blocks-library") {
+          openBlocksLibrary();
+          return;
+        }
         runAssist(act).catch((err) => toast(err.message));
       });
     }
@@ -9507,6 +9698,7 @@
         "view.search": () => workspaceCtrl?.toggleActivity("search"),
         "view.bookmarks": () => workspaceCtrl?.toggleActivity("bookmarks"),
         "view.outline": () => workspaceCtrl?.toggleActivity("outline"),
+        "view.blocks": () => openBlocksLibrary(),
         "view.toggleSidebar": () => toggleFiles(),
         "bookmarks.toggle": () => toggleBookmark(activeCm(), activePath()),
         "view.toggleTerminal": () => {

@@ -1087,7 +1087,7 @@
           const st = (nativeStatus && nativeStatus.rustBridge) || {};
           const wasmOn = Boolean(root.LarkSearch && root.LarkSearch.wasmLoaded);
           statusBox.append(
-            el("div", "sv-summary-item", `Lark Version: ${envMeta.version || "4.9.0"} (${envMeta.edition || "desktop"})`),
+            el("div", "sv-summary-item", `Lark Version: ${envMeta.version || "5.0.0"} (${envMeta.edition || "desktop"})`),
             el("div", "sv-summary-item", `Settings Core: ${envMeta.settingsEngine === "rust" || !envMeta.settingsEngine ? "Local" : envMeta.settingsEngine}`),
             el("div", "sv-summary-item", st.alive ? `Native Worker: Active (PID ${st.pid}, avg ${st.avgLatencyMs}ms, ${st.nativeCalls} calls)` : `Native Worker: ${st.available ? "Standby" : "Java Fallback"}`),
             el("div", "sv-summary-item", `WASM Accelerator: ${wasmOn ? "Loaded" : "JS Fallback"}`)
@@ -1204,8 +1204,8 @@
           const srvCtrl = el("div");
           srvCtrl.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
           const srvIn = el("input", "sv-input");
-          srvIn.value = (st && st.apiUrl) || "https://api.lark.rocks";
-          srvIn.placeholder = "https://api.lark.rocks";
+          srvIn.value = (st && st.apiUrl) || "https://web.lark.rocks";
+          srvIn.placeholder = "https://web.lark.rocks";
           srvIn.style.minWidth = "210px";
           const srvStatus = el("span", "sv-row-desc", "");
           const srvSave = el("button", "sv-btn", "Save & Check");
@@ -1779,7 +1779,7 @@
       const nextVals = settingsPayload.values || settingsPayload;
       values = Object.assign({}, nextVals);
       envMeta = {
-        version: settingsPayload.version || envMeta.version || "4.9.0",
+        version: settingsPayload.version || envMeta.version || "5.0.0",
         edition: settingsPayload.edition || envMeta.edition || "desktop",
         javaVersion: settingsPayload.javaVersion || envMeta.javaVersion || "",
         javaHome: settingsPayload.javaHome || envMeta.javaHome || "",

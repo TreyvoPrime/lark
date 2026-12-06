@@ -419,8 +419,111 @@
   }
   function home() {
     startPage('home');
-    element('p', latest.hosting ? 'Hosting a collaborative Java project. Open Participants to approve or revoke devices.' : latest.joined ? 'Joined a pinned host. Open Shared Project after approval to collaborate in the editor.' : 'Host a saved Java project, or join using a private invitation.', content);
-    if (!latest.hosting && !latest.joined) element('p', latest.relayUrl ? 'Connection: Lark relay' : 'Connection: local network', content);
+    if (latest.hosting || latest.joined) {
+      const card = document.createElement('div');
+      card.className = 'share-active-card';
+      const head = document.createElement('div');
+      head.className = 'share-active-head';
+      const titleWrap = document.createElement('div');
+      const stateLabel = latest.hosting
+        ? 'Hosting Session'
+        : (latest.connection || (latest.session?.status === 'approved' ? 'Connected' : 'Waiting for Host Approval'));
+      const badge = document.createElement('span');
+      badge.className = 'share-state-badge' + (latest.connection === 'Connection Lost' || latest.connection === 'Reconnecting' ? ' is-warn' : '');
+      badge.textContent = stateLabel;
+      const title = document.createElement('h3');
+      title.style.margin = '4px 0 0';
+      title.textContent = latest.session?.name || latest.name || 'Shared Java Workspace';
+      titleWrap.append(badge, title);
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'primary';
+      backBtn.textContent = 'Continue Coding';
+      backBtn.onclick = () => dialog.close();
+      head.append(titleWrap, backBtn);
+      card.appendChild(head);
+
+      const list = (latest.session?.participants || []).filter((p) => p.status === 'approved' || p.isHost);
+      if (list.length) {
+        const pWrap = document.createElement('div');
+        pWrap.className = 'share-participants-mini';
+        list.forEach((p) => {
+          const chip = document.createElement('span');
+          chip.className = 'share-person-chip';
+          if (window.LarkBirds) chip.appendChild(window.LarkBirds.make(p.bird || 'classic', 18));
+          chip.appendChild(document.createTextNode(`${p.name || 'Collaborator'} (${p.isHost ? 'Host' : (p.role || 'Editor')})`));
+          pWrap.appendChild(chip);
+        });
+        card.appendChild(pWrap);
+      }
+
+      const secNote = document.createElement('p');
+      secNote.className = 'path-note';
+      secNote.style.margin = '8px 0 0';
+      secNote.textContent = latest.hosting
+        ? 'Open Invitation to share your code or Participants to approve guests. Always review collaborator edits before running.'
+        : 'Closing this window keeps your session active. Always review collaborator-modified code before running it.';
+      card.appendChild(secNote);
+      content.appendChild(card);
+      return;
+    }
+
+    const bar = document.createElement('div');
+    bar.className = 'share-status-banner';
+    const left = document.createElement('span');
+    left.className = 'path-note';
+    left.textContent = 'Transport: ' + (latest.relayUrl ? 'Lark Relay' : 'Local Network (LAN)');
+    const right = document.createElement('div');
+    right.className = 'share-banner-actions';
+    const avatarBtn = document.createElement('button');
+    avatarBtn.type = 'button';
+    avatarBtn.className = 'home-pill';
+    if (window.LarkBirds) avatarBtn.appendChild(window.LarkBirds.make(window.LarkBirds.selected() || 'classic', 16));
+    avatarBtn.appendChild(document.createTextNode(' Avatar'));
+    avatarBtn.onclick = () => chooseBird();
+    const connBtn = document.createElement('button');
+    connBtn.type = 'button';
+    connBtn.className = 'home-pill';
+    connBtn.textContent = 'Connection';
+    connBtn.onclick = () => connectionPage();
+    const diagBtn = document.createElement('button');
+    diagBtn.type = 'button';
+    diagBtn.className = 'home-pill';
+    diagBtn.textContent = 'Diagnostics';
+    diagBtn.onclick = () => diagnostics();
+    right.append(avatarBtn, connBtn, diagBtn);
+    bar.append(left, right);
+    content.appendChild(bar);
+
+    const grid = document.createElement('div');
+    grid.className = 'share-hub-grid';
+    const hostCard = document.createElement('button');
+    hostCard.type = 'button';
+    hostCard.className = 'share-hub-card';
+    hostCard.innerHTML = '<strong>Host Session</strong><span>Invite others to collaborate in your current Java workspace.</span>';
+    hostCard.onclick = () => hostPage();
+    const joinCard = document.createElement('button');
+    joinCard.type = 'button';
+    joinCard.className = 'share-hub-card';
+    joinCard.innerHTML = '<strong>Join Session</strong><span>Enter a 6-character Share code or private invitation.</span>';
+    joinCard.onclick = () => joinPage();
+    grid.append(hostCard, joinCard);
+    content.appendChild(grid);
+
+    const secGrid = document.createElement('div');
+    secGrid.className = 'share-hub-grid share-hub-secondary';
+    const nearbyCard = document.createElement('button');
+    nearbyCard.type = 'button';
+    nearbyCard.className = 'share-hub-card is-secondary';
+    nearbyCard.innerHTML = '<strong>Nearby Sessions</strong><span>Discover open hosts on your local Wi-Fi or LAN.</span>';
+    nearbyCard.onclick = () => nearby();
+    const friendsCard = document.createElement('button');
+    friendsCard.type = 'button';
+    friendsCard.className = 'share-hub-card is-secondary';
+    friendsCard.innerHTML = '<strong>Friends</strong><span>Direct invites with Lark Account (optional for codes).</span>';
+    friendsCard.onclick = () => friendsPage();
+    secGrid.append(nearbyCard, friendsCard);
+    content.appendChild(secGrid);
   }
   function connectionPage() {
     startPage('connection');
@@ -465,8 +568,11 @@
     navigationKey = key;
     navigation.replaceChildren();
     if (!latest.hosting && !latest.joined) {
-      action(navigation, 'Host Session', hostPage); action(navigation, 'Join Session', joinPage);
-      action(navigation, 'Nearby Sessions', nearby); action(navigation, 'Friends', friendsPage); action(navigation, 'Connection', connectionPage); action(navigation, 'Diagnostics', diagnostics); action(navigation, 'Change Avatar', chooseBird);
+      action(navigation, 'Overview', home);
+      action(navigation, 'Host Session', hostPage);
+      action(navigation, 'Join Session', joinPage);
+      action(navigation, 'Nearby Sessions', nearby);
+      action(navigation, 'Friends', friendsPage);
       return;
     }
     if (latest.hosting) action(navigation, 'Invitation', async () => { const data = await api('invitation'); startPage('invitation'); showInvitation(data); });

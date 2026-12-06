@@ -554,7 +554,20 @@
       }
       if ($("menu-extras") && typeof host.closePopovers === "function") {
         $("menu-extras").addEventListener("click", (e) => {
-          if (e.target.closest("button")) host.closePopovers();
+          const btn = e.target.closest("button");
+          if (btn && !btn.hasAttribute("data-submenu-toggle")) host.closePopovers();
+        });
+      }
+      if (root.LarkMenuSystem && typeof root.LarkMenuSystem.setupMenu === "function") {
+        ["menu-project", "menu-file", "menu-extras", "menu-layout", "menu-assist"].forEach((id) => {
+          const el = $(id);
+          if (el) {
+            root.LarkMenuSystem.setupMenu(el, {
+              onClose: () => {
+                if (typeof host.closePopovers === "function") host.closePopovers();
+              },
+            });
+          }
         });
       }
       if ($("focus-exit-pill")) {

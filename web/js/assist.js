@@ -93,7 +93,16 @@
     let preview = null, frame = 0, pointer = null;
     function clear() {
       cancelAnimationFrame(frame); frame = 0; pointer = null;
-      if (preview) { preview.editor.getWrapperElement().classList.remove("assist-drop-over", "assist-drop-invalid"); preview.widget.clear(); preview = null; }
+      if (preview) {
+        preview.editor.getWrapperElement().classList.remove("assist-drop-over", "assist-drop-invalid");
+        if (typeof preview.line === "number") {
+          preview.editor.removeLineClass(preview.line, "background", "cm-assist-drop-line");
+          preview.editor.removeLineClass(preview.line, "background", "cm-assist-drop-invalid-line");
+          preview.editor.removeLineClass(preview.line, "gutter", "cm-assist-drop-gutter");
+        }
+        preview.widget.clear();
+        preview = null;
+      }
     }
     function render(editor, prepared, meta) {
       const key = prepared.error || prepared.at.line;
@@ -103,10 +112,18 @@
       node.className = "assist-ghost" + (prepared.error ? " assist-ghost-warning" : "");
       node.setAttribute("aria-hidden", "true");
       node.style.tabSize = editor.getOption("tabSize");
-      if (prepared.error) node.textContent = prepared.error;
-      else {
+      const line = prepared.error ? editor.coordsChar({ left: pointer.x, top: pointer.y }, "window").line : prepared.at.line;
+      if (prepared.error) {
+        node.textContent = prepared.error;
+      } else {
+        const lines = prepared.text.replace(/\n$/, "").split("\n");
+        const header = document.createElement("div");
+        header.className = "assist-ghost-meta";
+        const importNote = meta.imports && meta.imports.length ? ` · +import ${meta.imports.map((i) => i.split(".").pop()).join(", ")}` : "";
+        header.textContent = `Insert ${meta.label || "block"} (${lines.length} line${lines.length === 1 ? "" : "s"}) at line ${line + 1}${importNote}`;
+        node.append(header);
         const mode = CodeMirror.getMode(editor.options, editor.getOption("mode")), state = CodeMirror.startState(mode);
-        prepared.text.replace(/\n$/, "").split("\n").forEach(text => {
+        lines.forEach(text => {
           const row = document.createElement("div"), stream = new CodeMirror.StringStream(text, editor.getOption("tabSize"));
           while (!stream.eol()) {
             stream.start = stream.pos;
@@ -121,10 +138,11 @@
         });
         if (meta.imports && meta.imports.length) node.title = "Required imports are added on insertion: " + meta.imports.join(", ");
       }
-      const line = prepared.error ? editor.coordsChar({ left: pointer.x, top: pointer.y }, "window").line : prepared.at.line;
       const widget = editor.addLineWidget(line, node, { above: true, coverGutter: false });
       editor.getWrapperElement().classList.add(prepared.error ? "assist-drop-invalid" : "assist-drop-over");
-      preview = { editor, key, widget, node, prepared };
+      editor.addLineClass(line, "background", prepared.error ? "cm-assist-drop-invalid-line" : "cm-assist-drop-line");
+      if (!prepared.error) editor.addLineClass(line, "gutter", "cm-assist-drop-gutter");
+      preview = { editor, key, line, widget, node, prepared };
     }
     function update() {
       frame = 0;

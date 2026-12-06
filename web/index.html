@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/share.css?v=__LARK_V__">
   <link rel="stylesheet" href="css/account.css?v=__LARK_V__">
   <link rel="stylesheet" href="css/quickfix.css?v=__LARK_V__">
+  <link rel="stylesheet" href="css/design-system.css?v=__LARK_V__">
   <script src="js/theme-boot.js?v=__LARK_V__"></script>
   <script src="js/themes.js?v=__LARK_V__"></script>
   <script src="js/input-assistance.js?v=__LARK_V__"></script>
@@ -189,39 +190,7 @@
             <p>Open something from the tree, or start a new class.</p>
             <button type="button" id="empty-new" class="primary">New class</button>
           </div>
-          <div id="welcome" hidden>
-            <div class="welcome-inner">
-              <div class="welcome-brand">
-                <img src="favicon.png" alt="" aria-hidden="true">
-                <h1>Lark</h1>
-              </div>
-              <p class="welcome-kicker">Lark 4.0</p>
-              <p class="welcome-lead">Your Java workspace. Write, explore, run, and debug your projects with code and tools close at hand.</p>
-              <div class="welcome-grid">
-                <section>
-                  <h2>Start</h2>
-                  <button type="button" class="welcome-action" data-welcome="new-project">New project…</button>
-                  <button type="button" class="welcome-action" data-welcome="open-file">Open file…</button>
-                  <button type="button" class="welcome-action" data-welcome="import-folder">Open folder…</button>
-                  <button type="button" class="welcome-action" data-welcome="import-zip">Open zip…</button>
-                  <button type="button" class="welcome-action" data-welcome="github">Clone from GitHub…</button>
-                </section>
-                <section>
-                  <h2>Recent</h2>
-                  <div id="welcome-recent" class="welcome-recent"></div>
-                </section>
-                <section>
-                  <h2>What’s new in the latest update</h2>
-                  <ul class="welcome-tips">
-                    <li><strong>Faster typing</strong> with cancellable, delayed Java analysis.</li>
-                    <li><strong>Smarter Java</strong> signatures, navigation, references, and rename previews.</li>
-                    <li><strong>Personal workspace</strong> with five new themes, fonts, and folder icons.</li>
-                    <li><strong>Code images</strong> export the full current file with its active theme.</li>
-                  </ul>
-                </section>
-              </div>
-            </div>
-          </div>
+          <div id="welcome" hidden></div>
         </div>
         <section id="console">
           <div class="splitter" data-split="console"></div>
@@ -323,160 +292,176 @@
     </footer>
   </div>
 
-  <div id="menu-project" class="popover menu menu-panel menu-panel-sm" hidden>
-    <div class="menu-panel-head">
-      <strong>Project</strong>
-      <p class="path-note">Create, switch, import, package, or export projects.</p>
+  <div id="menu-project" class="popover menu lark-menu" role="menu" aria-label="Project menu" hidden>
+    <div class="lark-menu-head">
+      <strong id="proj-menu-name">Project</strong>
+      <p id="proj-menu-meta" class="lark-menu-sub">No active workspace</p>
     </div>
-    <section class="menu-panel-section" aria-label="Workspace projects">
-      <h3 class="menu-panel-label">Workspace</h3>
-      <div class="menu-panel-grid">
-        <button type="button" id="project" title="Switch or browse all projects (Alt+P)" aria-haspopup="dialog" aria-expanded="false">Switch / Recent… <kbd class="menu-kbd">Alt+P</kbd></button>
-        <button type="button" data-act="new-project">New project…</button>
-        <button type="button" data-act="import-folder">Open folder…</button>
-        <button type="button" data-act="import-zip">Import zip…</button>
-        <button type="button" data-act="show-welcome">Welcome page</button>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" id="project" role="menuitem" title="Switch or browse all projects (Alt+P)" aria-haspopup="dialog" aria-expanded="false">
+        <span class="lark-menu-label">Switch / Recent…</span>
+        <kbd class="menu-kbd">Alt+P</kbd>
+      </button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="new-project"><span class="lark-menu-label">New project…</span></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="import-folder"><span class="lark-menu-label">Open folder…</span></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="import-zip"><span class="lark-menu-label">Import zip…</span></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="show-welcome"><span class="lark-menu-label">Lark Home</span></button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="sb-build"><span class="lark-menu-label">Build project</span></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="sb-clean"><span class="lark-menu-label">Clean &amp; rebuild</span></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-act="sb-verify"><span class="lark-menu-label">Lark Verify…</span></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="sb-mode-toggle" data-act="sb-toggle-mode" title="Compiles mismatched files, multiple public classes, and packages safely without modifying source files.">
+        <span class="lark-menu-label">Mode: Auto Build</span>
+      </button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-submenu-toggle="export" aria-expanded="false">
+        <span class="lark-menu-label">Export &amp; Files</span>
+        <span class="lark-menu-chev" aria-hidden="true">›</span>
+      </button>
+      <div class="lark-submenu-list" data-submenu="export" hidden>
+        <button type="button" class="lark-menu-item" role="menuitem" data-act="sb-export"><span class="lark-menu-label">Export Standard Java…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-act="download"><span class="lark-menu-label">Export project (zip)</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-act="import-file"><span class="lark-menu-label">Import files into project…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-act="open-project-folder"><span class="lark-menu-label">Open folder in Explorer</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-act="reveal-current-file"><span class="lark-menu-label">Reveal file in Explorer</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-act="copy-path"><span class="lark-menu-label">Copy folder path</span></button>
       </div>
-    </section>
-    <section class="menu-panel-section" aria-label="Build and Verify">
-      <h3 class="menu-panel-label">Build &amp; Verify</h3>
-      <div class="menu-panel-grid">
-        <button type="button" data-act="sb-build">Build project</button>
-        <button type="button" data-act="sb-clean">Clean &amp; rebuild</button>
-        <button type="button" data-act="sb-verify">Lark Verify…</button>
-        <button type="button" data-act="sb-export">Export Standard Java…</button>
-        <button type="button" id="sb-mode-toggle" data-act="sb-toggle-mode" title="Compiles mismatched files, multiple public classes, and packages safely without modifying source files.">Mode: Auto Build</button>
-      </div>
-    </section>
-    <section class="menu-panel-section" aria-label="Export and package">
-      <h3 class="menu-panel-label">Export &amp; Files</h3>
-      <div class="menu-panel-grid">
-        <button type="button" data-act="download">Export project (zip)</button>
-        <button type="button" data-act="import-file">Import files into project…</button>
-        <button type="button" data-act="open-project-folder">Open folder in Explorer</button>
-        <button type="button" data-act="reveal-current-file">Reveal file in Explorer</button>
-        <button type="button" data-act="copy-path">Copy folder path</button>
-      </div>
-    </section>
-    <section class="menu-panel-section" aria-label="Danger">
-      <h3 class="menu-panel-label">Danger</h3>
-      <div class="menu-panel-grid menu-panel-grid-one">
-        <button type="button" data-act="delete-project" class="danger">Delete project</button>
-      </div>
-    </section>
-    <p id="path-note" class="path-note menu-panel-foot"></p>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item danger" role="menuitem" data-act="delete-project"><span class="lark-menu-label">Delete project</span></button>
+    </div>
+    <p id="path-note" class="path-note lark-menu-foot"></p>
   </div>
-  <div id="menu-file" class="popover menu menu-panel menu-panel-sm" hidden>
-    <div class="menu-panel-head">
+
+  <div id="menu-file" class="popover menu lark-menu" role="menu" aria-label="File menu" hidden>
+    <div class="lark-menu-head">
       <strong>File</strong>
-      <p class="path-note">Create, open, save, rename, or reopen files.</p>
+      <p class="lark-menu-sub">Create, open, save, rename, or reopen files.</p>
     </div>
-    <section class="menu-panel-section" aria-label="File actions">
-      <div class="menu-panel-grid">
-        <button type="button" data-cmd="file.new">New file / class… <kbd class="menu-kbd">Ctrl+N</kbd></button>
-        <button type="button" data-cmd="file.open">Open file… <kbd class="menu-kbd">Ctrl+O</kbd></button>
-        <button type="button" data-cmd="file.save">Save <kbd class="menu-kbd">Ctrl+S</kbd></button>
-        <button type="button" data-cmd="file.saveAll">Save all <kbd class="menu-kbd">Alt+S</kbd></button>
-        <button type="button" data-cmd="file.rename">Rename file… <kbd class="menu-kbd">F2</kbd></button>
-        <button type="button" data-cmd="file.close">Close tab <kbd class="menu-kbd">Ctrl+W</kbd></button>
-        <button type="button" data-cmd="tab.reopen">Reopen closed tab <kbd class="menu-kbd">Alt+T</kbd></button>
-      </div>
-    </section>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="file.new"><span class="lark-menu-label">New file / class…</span><kbd class="menu-kbd">Ctrl+N</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="file.open"><span class="lark-menu-label">Open file…</span><kbd class="menu-kbd">Ctrl+O</kbd></button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="file.save"><span class="lark-menu-label">Save</span><kbd class="menu-kbd">Ctrl+S</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="file.saveAll"><span class="lark-menu-label">Save all</span><kbd class="menu-kbd">Alt+S</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="file.rename"><span class="lark-menu-label">Rename file…</span><kbd class="menu-kbd">F2</kbd></button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="file.close"><span class="lark-menu-label">Close tab</span><kbd class="menu-kbd">Ctrl+W</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="tab.reopen"><span class="lark-menu-label">Reopen closed tab</span><kbd class="menu-kbd">Alt+T</kbd></button>
+    </div>
   </div>
-  <div id="menu-extras" class="popover menu menu-panel menu-panel-sm" hidden>
-    <div class="menu-panel-head">
+
+  <div id="menu-extras" class="popover menu lark-menu" role="menu" aria-label="Tools menu" hidden>
+    <div class="lark-menu-head">
       <strong>Tools</strong>
-      <p class="path-note">Visualization, scratchpad, and learning tools.</p>
+      <p class="lark-menu-sub">Visualization, scratchpad, and learning tools.</p>
     </div>
-    <section class="menu-panel-section" aria-label="Specialized tools">
-      <h3 class="menu-panel-label">Workspace Tools</h3>
-      <div class="menu-panel-grid">
-        <button type="button" data-extra="flow" data-shortcut-id="tools.flow" title="Visualize Java control flow (Alt+L)">Lark Flow… <kbd class="menu-kbd">Alt+L</kbd></button>
-        <button type="button" data-extra="uml" data-shortcut-id="tools.uml" title="UML class diagram (Alt+U)">UML diagram… <kbd class="menu-kbd">Alt+U</kbd></button>
-        <button type="button" data-extra="assign" data-shortcut-id="tools.assign" title="Assignment helper (Alt+A)">Assignment… <kbd class="menu-kbd">Alt+A</kbd></button>
-        <button type="button" id="scratch" data-shortcut-id="tools.scratch" title="Toggle Scratch pad (Alt+N)">Scratch pad <kbd class="menu-kbd">Alt+N</kbd></button>
-        <button type="button" id="code-image" data-shortcut-id="tools.codeImage" title="Export code image (Alt+C)">Export code image… <kbd class="menu-kbd">Alt+C</kbd></button>
-      </div>
-    </section>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-extra="flow" data-shortcut-id="tools.flow" title="Visualize Java control flow (Alt+L)"><span class="lark-menu-label">Lark Flow…</span><kbd class="menu-kbd">Alt+L</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-extra="uml" data-shortcut-id="tools.uml" title="UML class diagram (Alt+U)"><span class="lark-menu-label">UML diagram…</span><kbd class="menu-kbd">Alt+U</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-extra="assign" data-shortcut-id="tools.assign" title="Assignment helper (Alt+A)"><span class="lark-menu-label">Assignment…</span><kbd class="menu-kbd">Alt+A</kbd></button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" id="scratch" data-shortcut-id="tools.scratch" title="Toggle Scratch pad (Alt+N)"><span class="lark-menu-label">Scratch pad</span><kbd class="menu-kbd">Alt+N</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="code-image" data-shortcut-id="tools.codeImage" title="Export code image (Alt+C)"><span class="lark-menu-label">Export code image…</span><kbd class="menu-kbd">Alt+C</kbd></button>
+    </div>
   </div>
-  <div id="menu-layout" class="popover menu menu-panel menu-panel-sm" hidden>
-    <div class="menu-panel-head">
+
+  <div id="menu-layout" class="popover menu lark-menu lark-menu-layout" role="menu" aria-label="Layout menu" hidden>
+    <div class="lark-menu-head">
       <strong>Layout</strong>
-      <p class="path-note">Workspace modes, splits, panels, and appearance.</p>
+      <p class="lark-menu-sub">Workspace modes, panels, and appearance.</p>
     </div>
-    <section class="menu-panel-section" aria-label="Workspace modes">
-      <h3 class="menu-panel-label">Workspace Mode</h3>
-      <div class="menu-panel-grid">
-        <button type="button" data-ws-mode="essential">Essential (clean)</button>
-        <button type="button" data-ws-mode="developer" class="is-active">Developer (standard)</button>
-        <button type="button" data-ws-mode="focus">Focus mode <kbd class="menu-kbd">Alt+Z</kbd></button>
-      </div>
-    </section>
-    <section class="menu-panel-section" aria-label="Panels and editor">
-      <h3 class="menu-panel-label">Panels &amp; Themes</h3>
-      <div class="menu-panel-grid">
-        <button type="button" id="split-editor" data-shortcut-id="view.splitEditor">Split editor <kbd class="menu-kbd">Ctrl+\</kbd></button>
-        <button type="button" data-cmd="view.toggleSidebar">Toggle sidebar <kbd class="menu-kbd">Ctrl+E</kbd></button>
-        <button type="button" data-cmd="view.toggleTerminal">Toggle bottom panel <kbd class="menu-kbd">Ctrl+J</kbd></button>
-        <button type="button" data-cmd="view.fullscreen">Fullscreen panel <kbd class="menu-kbd">Alt+Enter</kbd></button>
-        <button type="button" id="theme" data-shortcut-id="workbench.themes">Themes… <kbd class="menu-kbd">Alt+M</kbd></button>
-        <button type="button" id="help" data-shortcut-id="workbench.help" data-pop="menu-help">Shortcut guide <kbd class="menu-kbd">Alt+F1</kbd></button>
-        <button type="button" id="layout-reset-btn">Reset workspace layout</button>
-      </div>
-    </section>
+    <div class="layout-mode-cards" role="group" aria-label="Workspace modes">
+      <button type="button" class="layout-mode-card" data-ws-mode="essential">
+        <strong>Essential</strong>
+        <span>Clean beginner layout</span>
+      </button>
+      <button type="button" class="layout-mode-card is-active" data-ws-mode="developer">
+        <strong>Developer</strong>
+        <span>Full IDE workbench</span>
+      </button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-ws-mode="focus" id="layout-focus-item"><span class="lark-menu-label">Focus mode</span><kbd class="menu-kbd">Alt+Z</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="split-editor" data-shortcut-id="view.splitEditor"><span class="lark-menu-label">Split editor</span><kbd class="menu-kbd">Ctrl+\</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="layout-sidebar-item" data-cmd="view.toggleSidebar"><span class="lark-menu-label">Sidebar · Shown</span><kbd class="menu-kbd">Ctrl+E</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="layout-terminal-item" data-cmd="view.toggleTerminal"><span class="lark-menu-label">Bottom Panel · Shown</span><kbd class="menu-kbd">Ctrl+J</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="view.fullscreen"><span class="lark-menu-label">Fullscreen panel</span><kbd class="menu-kbd">Alt+Enter</kbd></button>
+    </div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" id="theme" data-shortcut-id="workbench.themes"><span class="lark-menu-label" id="layout-theme-label">Themes…</span><kbd class="menu-kbd">Alt+M</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="help" data-shortcut-id="workbench.help" data-pop="menu-help"><span class="lark-menu-label">Shortcut guide</span><kbd class="menu-kbd">Alt+F1</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="layout-reset-btn"><span class="lark-menu-label">Reset workspace layout</span></button>
+    </div>
   </div>
-  <div id="menu-assist" class="popover menu menu-panel menu-panel-assist" hidden>
-    <div class="menu-panel-head">
+
+  <div id="menu-assist" class="popover menu lark-menu" role="menu" aria-label="Code menu" hidden>
+    <div class="lark-menu-head">
       <strong>Code</strong>
-      <p class="path-note">Quick Fix, Smart Explain, refactoring, and blocks.</p>
+      <p class="lark-menu-sub">Quick Fix, Smart Explain, refactoring, and blocks.</p>
     </div>
-    <div class="assist-tabs" role="tablist" aria-label="Code panel tabs">
-      <button type="button" class="assist-tab is-active" role="tab" aria-selected="true" data-assist-tab="blocks">Blocks</button>
-      <button type="button" class="assist-tab" role="tab" aria-selected="false" data-assist-tab="tools">Actions</button>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-assist="open-blocks-library" title="Open Lark Blocks Library (Alt+5)">
+        <span class="lark-menu-label">Blocks Library…</span>
+        <kbd class="menu-kbd">Alt+5</kbd>
+      </button>
     </div>
-
-    <div class="assist-pane is-active" data-assist-pane="blocks" role="tabpanel">
-      <div id="assist-blocks" class="assist-blocks" aria-label="Draggable code blocks"></div>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="code.quickFix" title="Quick Fix at cursor (Ctrl+.)"><span class="lark-menu-label">Quick Fix</span><kbd class="menu-kbd">Ctrl+.</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="code.quickFixAll" title="Quick Fix All safe issues (Alt+.)"><span class="lark-menu-label">Quick Fix All…</span><kbd class="menu-kbd">Alt+.</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="code.smartExplain" title="Smart Explain active diagnostic (Alt+E)"><span class="lark-menu-label">Smart Explain</span><kbd class="menu-kbd">Alt+E</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" id="beautify" data-assist="beautify" data-shortcut-id="edit.beautify" title="Beautify indentation (Alt+F)"><span class="lark-menu-label">Beautify</span><kbd class="menu-kbd">Alt+F</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-cmd="code.organizeImports" title="Organize imports (Alt+I)"><span class="lark-menu-label">Organize imports</span><kbd class="menu-kbd">Alt+I</kbd></button>
+      <button type="button" class="lark-menu-item" role="menuitem" data-assist="check" title="Compile check now"><span class="lark-menu-label">Compile check</span></button>
     </div>
-
-    <div class="assist-pane" data-assist-pane="tools" role="tabpanel" hidden>
-      <section class="menu-panel-section" aria-label="Java Intelligence">
-        <h3 class="menu-panel-label">Java Intelligence</h3>
-        <div class="menu-panel-grid">
-          <button type="button" data-cmd="code.quickFix" title="Quick Fix at cursor (Ctrl+.)">Quick Fix <kbd class="menu-kbd">Ctrl+.</kbd></button>
-          <button type="button" data-cmd="code.quickFixAll" title="Quick Fix All safe issues (Alt+.)">Quick Fix All… <kbd class="menu-kbd">Alt+.</kbd></button>
-          <button type="button" data-cmd="code.smartExplain" title="Smart Explain active diagnostic (Alt+E)">Smart Explain <kbd class="menu-kbd">Alt+E</kbd></button>
-          <button type="button" id="beautify" data-assist="beautify" data-shortcut-id="edit.beautify" title="Beautify indentation (Alt+F)">Beautify <kbd class="menu-kbd">Alt+F</kbd></button>
-          <button type="button" data-cmd="code.organizeImports" title="Organize imports (Alt+I)">Organize imports <kbd class="menu-kbd">Alt+I</kbd></button>
-          <button type="button" data-assist="check" title="Compile check now">Compile check</button>
-        </div>
-      </section>
-      <section class="menu-panel-section" aria-label="Navigate and refactor">
-        <h3 class="menu-panel-label">Navigate &amp; refactor</h3>
-        <div class="menu-panel-grid">
-          <button type="button" data-assist="goto" data-shortcut-id="code.goToDefinition">Go to definition <kbd class="menu-kbd">F12</kbd></button>
-          <button type="button" data-assist="usages" data-shortcut-id="code.findReferences">Find references <kbd class="menu-kbd">Alt+R</kbd></button>
-          <button type="button" data-assist="rename" data-shortcut-id="code.renameSymbol">Rename symbol… <kbd class="menu-kbd">F2</kbd></button>
-          <button type="button" data-assist="rename-file">Rename in file</button>
-          <button type="button" data-assist="extract">Extract method…</button>
-          <button type="button" data-assist="introduce">Introduce var…</button>
-          <button type="button" data-assist="summary">Class members</button>
-          <button type="button" data-assist="brace" data-shortcut-id="code.matchingBrace">Matching brace <kbd class="menu-kbd">Ctrl+M</kbd></button>
-        </div>
-      </section>
-      <section class="menu-panel-section" aria-label="Generate">
-        <h3 class="menu-panel-label">Generate</h3>
-        <div class="menu-panel-grid">
-          <button type="button" data-assist="main">main method</button>
-          <button type="button" data-assist="getters">getters / setters…</button>
-          <button type="button" data-assist="ctor">constructor…</button>
-          <button type="button" data-assist="tostring">toString…</button>
-          <button type="button" data-assist="equals">equals / hashCode…</button>
-          <button type="button" data-assist="homework">Customize block…</button>
-        </div>
-      </section>
+    <div class="lark-menu-sep" role="separator"></div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-submenu-toggle="nav" aria-expanded="false">
+        <span class="lark-menu-label">Navigate &amp; Refactor</span>
+        <span class="lark-menu-chev" aria-hidden="true">›</span>
+      </button>
+      <div class="lark-submenu-list" data-submenu="nav" hidden>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="goto" data-shortcut-id="code.goToDefinition"><span class="lark-menu-label">Go to definition</span><kbd class="menu-kbd">F12</kbd></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="usages" data-shortcut-id="code.findReferences"><span class="lark-menu-label">Find references</span><kbd class="menu-kbd">Alt+R</kbd></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="rename" data-shortcut-id="code.renameSymbol"><span class="lark-menu-label">Rename symbol…</span><kbd class="menu-kbd">F2</kbd></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="rename-file"><span class="lark-menu-label">Rename in file</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="extract"><span class="lark-menu-label">Extract method…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="introduce"><span class="lark-menu-label">Introduce var…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="summary"><span class="lark-menu-label">Class members</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="brace" data-shortcut-id="code.matchingBrace"><span class="lark-menu-label">Matching brace</span><kbd class="menu-kbd">Ctrl+M</kbd></button>
+      </div>
     </div>
+    <div class="lark-menu-section">
+      <button type="button" class="lark-menu-item" role="menuitem" data-submenu-toggle="gen" aria-expanded="false">
+        <span class="lark-menu-label">Generate</span>
+        <span class="lark-menu-chev" aria-hidden="true">›</span>
+      </button>
+      <div class="lark-submenu-list" data-submenu="gen" hidden>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="main"><span class="lark-menu-label">main method</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="getters"><span class="lark-menu-label">getters / setters…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="ctor"><span class="lark-menu-label">constructor…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="tostring"><span class="lark-menu-label">toString…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="equals"><span class="lark-menu-label">equals / hashCode…</span></button>
+        <button type="button" class="lark-menu-item" role="menuitem" data-assist="homework"><span class="lark-menu-label">Customize block…</span></button>
+      </div>
+    </div>
+    <div id="assist-blocks" class="assist-blocks" hidden></div>
   </div>
+  <div id="blocks-library" class="popover blocks-library" role="dialog" aria-modal="false" aria-label="Lark Blocks Library" hidden></div>
   <div id="theme-overlay" class="theme-overlay" hidden>
     <div class="theme-overlay-card" role="dialog" aria-modal="true" aria-labelledby="theme-overlay-title">
       <div class="theme-overlay-head">
@@ -874,6 +859,9 @@
   <script src="js/chromatic-editor.js?v=__LARK_V__"></script>
   <script src="js/commands.js?v=__LARK_V__"></script>
   <script src="js/settings-view.js?v=__LARK_V__"></script>
+  <script src="js/menu-system.js?v=__LARK_V__"></script>
+  <script src="js/blocks-panel.js?v=__LARK_V__"></script>
+  <script src="js/home.js?v=__LARK_V__"></script>
   <script src="js/workspace-v2.js?v=__LARK_V__"></script>
   <script src="js/app.js?v=__LARK_V__"></script>
   <script src="js/share-document.js?v=__LARK_V__"></script>

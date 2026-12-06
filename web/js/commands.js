@@ -220,6 +220,7 @@
     { id: "view.search", title: "Search in project", category: "View", icon: "folder", defaultShortcut: "Alt+2", context: "global", aliases: ["find in files", "grep"] },
     { id: "view.bookmarks", title: "Show Bookmarks", category: "View", icon: "folder", defaultShortcut: "Alt+3", context: "global", aliases: ["bookmarks"] },
     { id: "view.outline", title: "Show Outline", category: "View", icon: "code", defaultShortcut: "Alt+4", context: "global", aliases: ["structure", "symbols"] },
+    { id: "view.blocks", title: "Open Blocks Library", category: "Code", icon: "code", defaultShortcut: "Alt+5", context: "global", aliases: ["blocks", "library", "drag", "snippets"] },
     { id: "view.toggleSidebar", title: "Toggle sidebar", category: "Layout", icon: "folder", defaultShortcut: "Ctrl+E", context: "global", aliases: ["collapse sidebar", "files"] },
     { id: "bookmarks.toggle", title: "Toggle bookmark at cursor", category: "View", icon: "bulb", defaultShortcut: "Alt+B", context: "editor", aliases: ["add bookmark"] },
     { id: "view.toggleTerminal", title: "Toggle terminal panel", category: "Layout", icon: "terminal", defaultShortcut: "Ctrl+J", context: "global", aliases: ["console", "output", "bottom panel"] },

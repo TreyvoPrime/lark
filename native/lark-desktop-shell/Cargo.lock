@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "lark-desktop-shell"
-version = "4.9.1"
+version = "5.0.0"
 dependencies = [
  "serde",
  "serde_json",

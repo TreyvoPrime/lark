@@ -96,10 +96,9 @@ button:disabled { opacity: 0.5; cursor: default; }
   display: grid;
   grid-template-rows: 44px minmax(0, 1fr) 26px;
   grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--accent);
+  border-top: 1px solid var(--line);
   overflow: hidden;
   background:
-    radial-gradient(1200px 500px at 0% -20%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
     var(--bg);
 }
 #top, .pane-head, #status, .modal-actions, .drawer-head {
@@ -374,7 +373,7 @@ select:focus, input:focus, textarea:focus, button:focus-visible {
   justify-self: stretch;
   z-index: 2;
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--bg-elev)), var(--bg-elev) 40px);
+    var(--bg-elev);
 }
 .tray-head {
   flex: none;
@@ -1284,7 +1283,7 @@ button.linkish {
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  border-top: 1px solid var(--accent);
+  border-top: 1px solid var(--line);
   padding: 6px 10px;
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-elev));
   animation: reply-pulse 1.6s ease-in-out infinite;
@@ -1467,7 +1466,6 @@ body.edition-desktop .brand .word .ver { display: none; }
   overflow-wrap: anywhere;
   color: var(--text);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 48px),
     var(--bg-sunken);
 }
 .terminal-input-row {
@@ -3113,7 +3111,6 @@ li.CodeMirror-hint-active { background: var(--select); color: var(--text); }
   z-index: 4;
   overflow: auto;
   background:
-    radial-gradient(700px 320px at 12% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
     var(--bg);
   padding: 36px 28px 48px;
 }

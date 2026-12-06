@@ -54,7 +54,7 @@ impl WorkspaceState {
             _ => "developer".to_owned(),
         };
         self.active_activity = match self.active_activity.as_str() {
-            "explorer" | "search" | "bookmarks" | "outline" | "" => self.active_activity,
+            "explorer" | "search" | "bookmarks" | "outline" | "blocks" | "" => self.active_activity,
             _ => "explorer".to_owned(),
         };
         self.sidebar_width = self.sidebar_width.clamp(180, 560);

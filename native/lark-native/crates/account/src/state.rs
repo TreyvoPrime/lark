@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::json::{self, JsonValue};
 use crate::sync_schema::default_category_toggles;
 
-pub const DEFAULT_ACCOUNT_API_URL: &str = "https://api.lark.rocks";
+pub const DEFAULT_ACCOUNT_API_URL: &str = "https://web.lark.rocks";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncStatus {
@@ -242,8 +242,16 @@ impl AccountState {
     pub fn from_json(v: &JsonValue) -> Self {
         let mut s = Self::default();
         if let Some(u) = v.get("apiUrl").and_then(JsonValue::as_str) {
-            if !u.trim().is_empty() {
-                s.api_url = u.to_owned();
+            let trimmed = u.trim();
+            if !trimmed.is_empty() {
+                if trimmed.eq_ignore_ascii_case("https://api.lark.rocks")
+                    || trimmed.eq_ignore_ascii_case("http://api.lark.rocks")
+                    || trimmed.eq_ignore_ascii_case("https://api.web.lark.rocks")
+                {
+                    s.api_url = DEFAULT_ACCOUNT_API_URL.to_owned();
+                } else {
+                    s.api_url = trimmed.to_owned();
+                }
             }
         }
         if let Some(d) = v.get("deviceId").and_then(JsonValue::as_str) {
