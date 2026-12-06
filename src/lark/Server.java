@@ -312,6 +312,31 @@ public final class Server {
             sendJson(exchange, 200, new Json.Obj().put("ok", true).put("rustBridge", RustBridge.get().statusJson()));
             return;
         }
+        if ("/api/diagnostics/export".equals(path) && "GET".equals(method)) {
+            if (!isLoopbackPeer(exchange)) throw new RequestFail(403, "Diagnostics export is local-only.");
+            Json.Obj diag = new Json.Obj()
+                    .put("ok", true)
+                    .put("version", Settings.VERSION)
+                    .put("edition", editionName())
+                    .put("os", System.getProperty("os.name", ""))
+                    .put("javaVersion", System.getProperty("java.version", ""))
+                    .put("rustBridge", RustBridge.get().statusJson())
+                    .put("settingsEngine", settings.loadedEngine == null ? "rust" : settings.loadedEngine)
+                    .put("modifiedKeysCount", settings.modifiedKeysJson().size())
+                    .put("lastWarnings", settings.lastWarnings != null ? settings.lastWarnings : new Json.Arr());
+            try {
+                Json.Obj accStatus = account.handle("account.status", new Json.Obj());
+                diag.put("account", new Json.Obj()
+                        .put("signedIn", accStatus.bool("signedIn"))
+                        .put("syncEnabled", accStatus.bool("syncEnabled"))
+                        .put("syncStatusCode", accStatus.str("syncStatusCode", ""))
+                        .put("credentialBackend", accStatus.str("credentialBackend", "")));
+            } catch (Exception ignored) {
+                diag.put("account", new Json.Obj().put("status", "unavailable"));
+            }
+            sendJson(exchange, 200, diag);
+            return;
+        }
         // UI poll: marks the editor as present and returns the current focus token.
         if ("GET".equals(method) && "/api/focus".equals(path)) {
             touchUi();

@@ -12,9 +12,9 @@ use argon2::{
     Argon2,
 };
 use axum::{
-    extract::{ConnectInfo, Path, State},
+    extract::{ConnectInfo, Form, Path, Query, State},
     http::{HeaderMap, StatusCode},
-    response::{Html, IntoResponse, Json},
+    response::{Html, IntoResponse, Json, Redirect},
     routing::{delete, get, patch, post, put},
     Router,
 };
@@ -424,8 +424,231 @@ async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult 
     Ok(Json(json!({ "ok": true })))
 }
 
-async fn oauth_authorize() -> Html<&'static str> {
-    Html("<!doctype html><html><body><h1>Lark Account Sign-In</h1><p>Configure OAuth provider credentials in .env to enable browser sign-in.</p></body></html>")
+#[derive(Deserialize)]
+struct OAuthQuery {
+    state: Option<String>,
+    code_challenge: Option<String>,
+    redirect_uri: Option<String>,
+    error: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct OAuthForm {
+    mode: Option<String>,
+    state: String,
+    challenge: String,
+    redirect_uri: String,
+    identifier: Option<String>,
+    email: Option<String>,
+    username: Option<String>,
+    password: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OAuthTokenReq {
+    code: String,
+    code_verifier: String,
+    redirect_uri: String,
+    device_id: String,
+    device_name: Option<String>,
+    device_os: Option<String>,
+}
+
+fn base64url_sha256(verifier: &str) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut hasher = Sha256::new();
+    hasher.update(verifier.as_bytes());
+    let data = hasher.finalize();
+    let mut out = String::with_capacity(43);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3f) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3f) as usize] as char);
+        }
+    }
+    out
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+async fn oauth_authorize_get(Query(q): Query<OAuthQuery>) -> Html<String> {
+    let state = html_escape(q.state.as_deref().unwrap_or(""));
+    let challenge = html_escape(q.code_challenge.as_deref().unwrap_or(""));
+    let redirect = html_escape(q.redirect_uri.as_deref().unwrap_or(""));
+    let err_html = q
+        .error
+        .as_deref()
+        .filter(|e| !e.is_empty())
+        .map(|e| format!("<p style=\"color:#f85149\">{}</p>", html_escape(e)))
+        .unwrap_or_default();
+    Html(format!(
+        "<!doctype html><html><body style=\"font-family:system-ui;background:#111419;color:#e6edf3;padding:40px;max-width:440px;margin:0 auto\">\
+         <h2>Lark Account</h2>{err_html}\
+         <form method=\"POST\" action=\"/v1/auth/oauth/authorize\">\
+           <input type=\"hidden\" name=\"mode\" value=\"login\">\
+           <input type=\"hidden\" name=\"state\" value=\"{state}\">\
+           <input type=\"hidden\" name=\"challenge\" value=\"{challenge}\">\
+           <input type=\"hidden\" name=\"redirect_uri\" value=\"{redirect}\">\
+           <h3>Sign in</h3>\
+           <label>Username or Email<br><input name=\"identifier\" required></label><br>\
+           <label>Password<br><input name=\"password\" type=\"password\" required></label><br>\
+           <button type=\"submit\">Sign in to Lark</button>\
+         </form><hr>\
+         <form method=\"POST\" action=\"/v1/auth/oauth/authorize\">\
+           <input type=\"hidden\" name=\"mode\" value=\"register\">\
+           <input type=\"hidden\" name=\"state\" value=\"{state}\">\
+           <input type=\"hidden\" name=\"challenge\" value=\"{challenge}\">\
+           <input type=\"hidden\" name=\"redirect_uri\" value=\"{redirect}\">\
+           <h3>Create account</h3>\
+           <label>Email<br><input name=\"email\" type=\"email\" required></label><br>\
+           <label>Username<br><input name=\"username\" required></label><br>\
+           <label>Password<br><input name=\"password\" type=\"password\" minlength=\"8\" required></label><br>\
+           <button type=\"submit\">Create account</button>\
+         </form></body></html>"
+    ))
+}
+
+async fn oauth_authorize_post(State(state): State<AppState>, Form(form): Form<OAuthForm>) -> impl IntoResponse {
+    if !form.redirect_uri.starts_with("http://127.0.0.1:") {
+        return Redirect::to("/v1/auth/oauth/authorize?error=Invalid+redirect+URI").into_response();
+    }
+    let account_id = if form.mode.as_deref() == Some("register") {
+        let email = form.email.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+        let username = form.username.as_deref().unwrap_or("").trim();
+        if !email.contains('@') || form.password.len() < 8 || !valid_username(username) {
+            let url = format!("/v1/auth/oauth/authorize?state={}&code_challenge={}&redirect_uri={}&error=Invalid+registration+details", form.state, form.challenge, form.redirect_uri);
+            return Redirect::to(&url).into_response();
+        }
+        let salt = SaltString::generate(&mut rand::thread_rng());
+        let Ok(ph) = Argon2::default().hash_password(form.password.as_bytes(), &salt) else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        let aid = Uuid::new_v4();
+        let inserted = sqlx::query(
+            "INSERT INTO accounts (account_id, email_hash, email_masked, password_hash, username, username_lower, display_name) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+        )
+        .bind(aid)
+        .bind(sha256_hex(&email))
+        .bind(mask_email(&email))
+        .bind(ph.to_string())
+        .bind(username)
+        .bind(username.to_ascii_lowercase())
+        .bind(username)
+        .execute(&state.pool)
+        .await;
+        if inserted.is_err() {
+            let url = format!("/v1/auth/oauth/authorize?state={}&code_challenge={}&redirect_uri={}&error=Email+or+username+already+exists", form.state, form.challenge, form.redirect_uri);
+            return Redirect::to(&url).into_response();
+        }
+        aid
+    } else {
+        let ident = form.identifier.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+        let row = sqlx::query("SELECT account_id, password_hash FROM accounts WHERE email_hash = $1 OR username_lower = $2")
+            .bind(sha256_hex(&ident))
+            .bind(&ident)
+            .fetch_optional(&state.pool)
+            .await
+            .ok()
+            .flatten();
+        let Some(r) = row else {
+            let url = format!("/v1/auth/oauth/authorize?state={}&code_challenge={}&redirect_uri={}&error=Invalid+credentials", form.state, form.challenge, form.redirect_uri);
+            return Redirect::to(&url).into_response();
+        };
+        let ph: Option<String> = r.get("password_hash");
+        let valid = ph
+            .as_deref()
+            .and_then(|s| PasswordHash::new(s).ok())
+            .is_some_and(|h| Argon2::default().verify_password(form.password.as_bytes(), &h).is_ok());
+        if !valid {
+            let url = format!("/v1/auth/oauth/authorize?state={}&code_challenge={}&redirect_uri={}&error=Invalid+credentials", form.state, form.challenge, form.redirect_uri);
+            return Redirect::to(&url).into_response();
+        }
+        r.get::<Uuid, _>("account_id")
+    };
+
+    let code = random_token("lark_code_");
+    let _ = sqlx::query(
+        "INSERT INTO pkce_codes (code_hash, account_id, code_challenge, redirect_uri, expires_at) VALUES ($1, $2, $3, $4, NOW() + INTERVAL '5 minutes')",
+    )
+    .bind(sha256_hex(&code))
+    .bind(account_id)
+    .bind(&form.challenge)
+    .bind(&form.redirect_uri)
+    .execute(&state.pool)
+    .await;
+
+    let sep = if form.redirect_uri.contains('?') { '&' } else { '?' };
+    let target = format!("{}{sep}code={code}&state={}", form.redirect_uri, form.state);
+    Redirect::to(&target).into_response()
+}
+
+async fn oauth_token(State(state): State<AppState>, Json(req): Json<OAuthTokenReq>) -> ApiResult {
+    let row = sqlx::query(
+        "DELETE FROM pkce_codes WHERE code_hash = $1 AND expires_at > NOW() RETURNING account_id, code_challenge, redirect_uri",
+    )
+    .bind(sha256_hex(&req.code))
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "PKCE verification lookup failed."))?
+    .ok_or_else(|| err(StatusCode::BAD_REQUEST, "Invalid or expired authorization code."))?;
+
+    let expected_challenge: String = row.get("code_challenge");
+    let expected_redirect: String = row.get("redirect_uri");
+    if expected_redirect != req.redirect_uri || base64url_sha256(&req.code_verifier) != expected_challenge {
+        return Err(err(StatusCode::BAD_REQUEST, "PKCE verification failed."));
+    }
+    let account_id: Uuid = row.get("account_id");
+    let acc = sqlx::query(
+        "SELECT username, display_name, bird_avatar, email_masked, allow_friend_requests, share_presence, allow_collab_invites, allow_join_requests, dnd_suppress_notifications FROM accounts WHERE account_id = $1",
+    )
+    .bind(account_id)
+    .fetch_one(&state.pool)
+    .await
+    .map_err(|_| err(StatusCode::NOT_FOUND, "Account not found."))?;
+
+    let (access, refresh) = issue_session(
+        &state.pool,
+        account_id,
+        &req.device_id,
+        req.device_name.as_deref().unwrap_or("Lark Device"),
+        req.device_os.as_deref().unwrap_or("Desktop"),
+    )
+    .await
+    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "Could not create session."))?;
+
+    Ok(Json(json!({
+        "accessToken": access,
+        "refreshToken": refresh,
+        "account": {
+            "accountId": account_id.to_string(),
+            "username": acc.get::<String, _>("username"),
+            "displayName": acc.get::<String, _>("display_name"),
+            "birdAvatar": acc.get::<String, _>("bird_avatar"),
+            "emailMasked": acc.get::<String, _>("email_masked"),
+            "privacy": {
+                "allowFriendRequests": acc.get::<bool, _>("allow_friend_requests"),
+                "sharePresence": acc.get::<bool, _>("share_presence"),
+                "allowCollabInvites": acc.get::<bool, _>("allow_collab_invites"),
+                "allowJoinRequests": acc.get::<bool, _>("allow_join_requests"),
+                "dndSuppressNotifications": acc.get::<bool, _>("dnd_suppress_notifications")
+            }
+        }
+    })))
 }
 
 async fn get_sync(State(state): State<AppState>, headers: HeaderMap) -> ApiResult {
@@ -893,7 +1116,8 @@ async fn main() {
         .route("/v1/auth/login", post(login))
         .route("/v1/auth/refresh", post(refresh_session))
         .route("/v1/auth/logout", post(logout))
-        .route("/v1/auth/oauth/authorize", get(oauth_authorize))
+        .route("/v1/auth/oauth/authorize", get(oauth_authorize_get).post(oauth_authorize_post))
+        .route("/v1/auth/oauth/token", post(oauth_token))
         .route("/v1/account/profile", patch(patch_profile))
         .route("/v1/account/privacy", put(update_privacy))
         .route("/v1/account/delete", post(delete_account))

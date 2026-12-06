@@ -55,9 +55,19 @@ Section "Lark Desktop" SecMain
   SectionIn RO
   SetOutPath "$INSTDIR"
 
-  ; Wipe previous runtime (keep user projects elsewhere).
+  ; Verify Microsoft Edge WebView2 Runtime availability on Windows.
+  ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+  StrCmp $0 "" 0 wv2_ok
+  ReadRegStr $0 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+  StrCmp $0 "" 0 wv2_ok
+  MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "Lark Desktop requires Microsoft Edge WebView2 Runtime to open its standalone IDE window.$\r$\n$\r$\nClick OK to continue installing (Lark will prompt to install WebView2 on first launch if missing) or Cancel to abort." IDOK wv2_ok
+  Abort
+wv2_ok:
+
+  ; Wipe previous runtime and obsolete Edge --app recovery profiles (preserve ~/.lark & Documents\Lark Projects).
   RMDir /r "$INSTDIR\jdk"
   RMDir /r "$INSTDIR\app"
+  RMDir /r "$LOCALAPPDATA\Lark\desktop-recovery"
   Delete "$INSTDIR\lark.jar"
   Delete "$INSTDIR\Lark Desktop.exe"
   Delete "$INSTDIR\Lark Enterprise.exe"

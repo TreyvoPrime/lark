@@ -1105,7 +1105,25 @@
         renderSys(cachedNativeStatus);
         if (!cachedNativeStatus) loadStatus();
         refBtn.addEventListener("click", loadStatus);
-        head.appendChild(refBtn);
+        const diagBtn = el("button", "sv-btn", "Export Diagnostics");
+        diagBtn.type = "button";
+        diagBtn.addEventListener("click", async () => {
+          try {
+            const netFetch = root.LarkNet ? root.LarkNet.fetch : fetch;
+            const res = await netFetch("/api/diagnostics/export");
+            const data = await res.json();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "lark-diagnostics.json";
+            a.click();
+          } catch (e) {
+            if (typeof host.toast === "function") host.toast(e.message || "Could not export diagnostics.");
+          }
+        });
+        const headBtns = el("div", "sv-inline-actions");
+        headBtns.append(refBtn, diagBtn);
+        head.appendChild(headBtns);
         sysCard.append(head, statusBox);
         blocks.push({ position: "top", el: sysCard });
 
@@ -1181,6 +1199,36 @@
               "Sync your Lark preferences across devices",
               "Optional. Every core Lark feature works locally without an account.",
               btns
+            )
+          );
+          const srvCtrl = el("div");
+          srvCtrl.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
+          const srvIn = el("input", "sv-input");
+          srvIn.value = (st && st.apiUrl) || "https://api.lark.rocks";
+          srvIn.placeholder = "https://api.lark.rocks";
+          srvIn.style.minWidth = "210px";
+          const srvStatus = el("span", "sv-row-desc", "");
+          const srvSave = el("button", "sv-btn", "Save & Check");
+          srvSave.type = "button";
+          srvSave.onclick = async () => {
+            srvSave.disabled = true;
+            srvStatus.textContent = "Checking…";
+            try {
+              await acc.api("account.setApiUrl", { apiUrl: srvIn.value });
+              await acc.api("account.checkHealth");
+              srvStatus.textContent = "Connected";
+            } catch (e) {
+              srvStatus.textContent = e.message || "Unreachable";
+            } finally {
+              srvSave.disabled = false;
+            }
+          };
+          srvCtrl.append(srvIn, srvSave, srvStatus);
+          list.appendChild(
+            makeRow(
+              "Account Server",
+              "HTTPS endpoint for Lark Account & Sync (or http://127.0.0.1:43210 for local server).",
+              srvCtrl
             )
           );
           sec.appendChild(list);
@@ -1400,6 +1448,9 @@
       };
 
       draw();
+      if (typeof acc.subscribe === "function") {
+        acc.subscribe(() => { if (box.isConnected) draw(); });
+      }
       return box;
     }
 

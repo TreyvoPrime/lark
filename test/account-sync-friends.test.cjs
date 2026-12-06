@@ -232,4 +232,55 @@ test('Lark Account, Multi-Device Sync, Backup/Restore, Friends, Privacy & Deleti
   const goodDel = await devA.rpc('account.delete', { confirmUsername: 'alice_lark' });
   assert.equal(goodDel.ok, true);
   assert.equal(goodDel.signedIn, false);
+
+  // 6. Browser PKCE OAuth flow end-to-end (authorize POST -> 302 loopback -> oauthPoll -> signedIn)
+  const oauthStart = await devA.rpc('account.oauthStart', { provider: 'email' });
+  assert.equal(oauthStart.ok, true);
+  assert.ok(oauthStart.authorizeUrl.includes('/v1/auth/oauth/authorize'));
+  const authUrl = new URL(oauthStart.authorizeUrl);
+  const formRes = await fetch(`${apiUrl}/v1/auth/oauth/authorize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      mode: 'register',
+      state: authUrl.searchParams.get('state'),
+      challenge: authUrl.searchParams.get('code_challenge'),
+      redirect_uri: authUrl.searchParams.get('redirect_uri'),
+      email: 'pkce@lark.rocks',
+      username: 'pkce_user',
+      password: 'password123',
+    }),
+  });
+  assert.equal(formRes.status, 200); // Followed 302 redirect to loopback listener -> 200 OK HTML page!
+
+  let oauthResult = null;
+  for (let i = 0; i < 20; i++) {
+    const p = await devA.rpc('account.oauthPoll');
+    if (!p.pending) { oauthResult = p; break; }
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  assert.ok(oauthResult && oauthResult.ok && oauthResult.signedIn);
+  assert.equal(oauthResult.profile.username, 'pkce_user');
+
+  // Duplicate & invalid registration validation
+  const dupReg = await devB.rpc('account.register', {
+    email: 'pkce@lark.rocks',
+    password: 'password123',
+    username: 'other_user',
+  });
+  assert.equal(dupReg.ok, false);
+  const badReg = await devB.rpc('account.register', {
+    email: 'not-an-email',
+    password: '123',
+    username: 'x',
+  });
+  assert.equal(badReg.ok, false);
+
+  // OAuth preflight fails fast when Account Server is unreachable (never opens dead browser tab)
+  const unreachable = await devB.rpc('account.oauthStart', {
+    apiUrl: 'http://127.0.0.1:9',
+    provider: 'email',
+  });
+  assert.equal(unreachable.ok, false);
+  assert.equal(unreachable.status, 503);
 });

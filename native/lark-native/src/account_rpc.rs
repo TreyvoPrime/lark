@@ -58,6 +58,13 @@ pub fn handle_serve_op(
         "account.status" => {
             put_result(resp, Ok(mgr.status_json()));
         }
+        "account.checkHealth" => {
+            put_result(resp, mgr.check_health());
+        }
+        "account.setApiUrl" => {
+            let url = req.get("apiUrl").and_then(JsonValue::as_str).unwrap_or("");
+            put_result(resp, mgr.set_api_url(url));
+        }
         "account.register" => {
             let email = req.get("email").and_then(JsonValue::as_str).unwrap_or("");
             let password = req.get("password").and_then(JsonValue::as_str).unwrap_or("");
@@ -92,18 +99,12 @@ pub fn handle_serve_op(
                 .unwrap_or("email");
             put_result(resp, mgr.oauth_start(provider));
         }
-        "account.oauthWaitAndComplete" => {
-            let timeout = req
-                .get("timeoutSecs")
-                .and_then(JsonValue::as_f64)
-                .unwrap_or(120.0) as u64;
+        "account.oauthPoll" => {
             let local = req.get("localSettings").map(to_acc);
-            match mgr.oauth_wait_loopback(timeout) {
-                Ok((code, state)) => {
-                    put_result(resp, mgr.oauth_complete(&code, &state, local.as_ref()));
-                }
-                Err(e) => put_result(resp, Err((408, e))),
-            }
+            put_result(resp, mgr.oauth_poll(local.as_ref()));
+        }
+        "account.oauthCancel" => {
+            put_result(resp, Ok(mgr.oauth_cancel()));
         }
         "account.oauthComplete" => {
             let code = req.get("code").and_then(JsonValue::as_str).unwrap_or("");

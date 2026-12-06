@@ -51,7 +51,7 @@ final class Account implements AutoCloseable {
         if (op.equals("account.register")
                 || op.equals("account.login")
                 || op.equals("account.oauthComplete")
-                || op.equals("account.oauthWaitAndComplete")
+                || op.equals("account.oauthPoll")
                 || op.equals("account.syncNow")
                 || op.equals("account.syncPush")
                 || op.equals("account.syncFirstTime")
@@ -62,7 +62,9 @@ final class Account implements AutoCloseable {
         if (op.equals("account.oauthBrowser")) {
             Json.Obj start = RustBridge.get().callAccountRpc("account.oauthStart", req, 10);
             if (!start.bool("ok")) {
-                throw new RequestFail((int) start.longVal("status"), start.str("error", "Could not start sign-in."));
+                int code = (int) start.longVal("status");
+                if (code < 400 || code > 599) code = 503;
+                throw new RequestFail(code, start.str("error", "Could not reach the Lark Account server."));
             }
             String authUrl = start.str("authorizeUrl", "");
             if (!authUrl.isBlank() && Desktop.isDesktopSupported()) {
@@ -86,8 +88,7 @@ final class Account implements AutoCloseable {
             }
         }
 
-        long timeout = op.equals("account.oauthWaitAndComplete") ? 130 : 15;
-        Json.Obj res = RustBridge.get().callAccountRpc(op, req, timeout);
+        Json.Obj res = RustBridge.get().callAccountRpc(op, req, 15);
         if (!res.bool("ok")) {
             int code = (int) res.longVal("status");
             if (code < 400 || code > 599) code = 502;

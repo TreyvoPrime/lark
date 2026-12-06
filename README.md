@@ -1,10 +1,18 @@
-# Lark 4.9.0
+# Lark 4.9.1
 
 **A lightweight, local-first Java IDE powered by a hybrid Java + Rust native architecture.**
 
-Lark is a free, open-source Java development environment designed to be fast, approachable, and distraction-free—with integrated debugging, Quick Fix code intelligence, Chromatic Studio theming, real-time Lark Share collaboration, and optional cross-device Lark Account synchronization.
+Lark is a free, open-source Java development environment designed to be fast, approachable, and distraction-free—with integrated debugging, Quick Fix code intelligence, Chromatic Studio theming, real-time Lark Share collaboration, optional cross-device Lark Account synchronization, and a dedicated Rust Tao + Wry native desktop shell.
 
-## What's New in 4.9.0
+## What's New in 4.9.1
+
+- **Rust Native Desktop Shell (`native/lark-desktop-shell`):** Embedded WebView2/WKWebView/WebKitGTK application window via `tao` + `wry`, replacing browser `--app` launches with Win32 AUMID identity, single-instance guard, DWM dark/light titlebar theming, Win32 Job Object backend process lifecycle ownership, persistent window bounds (`window-state.json`), and actionable WebView2/backend recovery dialogs.
+- **Browser PKCE Sign-In & Account Creation Reliability:** Added non-blocking OAuth loopback polling (`account.oauthStart` / `account.oauthPoll` / `account.oauthCancel`), preflight `/health` check before opening the browser, complete `GET/POST /v1/auth/oauth/authorize` + `POST /v1/auth/oauth/token` handlers in both `lark-account-server` and `lark-account-dev-server.cjs`, friendly network/TLS/validation diagnostics, and configurable Account Server URL.
+- **Settings & Layout Persistence:** Added synchronous `beforeunload` keepalive settings flushing, unsaved-file close confirmation via `LarkDesktopHost`, and fixed WebView2 user-data directory (`%LOCALAPPDATA%\Lark\webview2`).
+- **Tab Bar Overflow & Terminal Fullscreen Fixes:** Dedicated slim bottom scrollbar space with mouse-wheel horizontal scrolling and active tab auto-scroll, plus clearing `.console-fullscreen` whenever closing the terminal or opening any file.
+- **Diagnostics Export & Installer Updates:** Added `/api/diagnostics/export` + `Export Diagnostics` in Advanced Settings and WebView2 Runtime detection in `lark-desktop.nsi`.
+
+## Previous 4.9.0 Highlights
 
 - **Lark Account & Lark Sync (Optional, Rust-First):** Synchronize themes, custom Chromatic palettes, fonts, keyboard shortcuts, and editor preferences across devices using OS-native credential storage (Windows Credential Manager, macOS Keychain, Linux Secret Service), RFC 7636 PKCE sign-in, offline-first queuing, automatic local backups, and 3-way conflict resolution.
 - **Lark Friends & Share Integration:** Add friends by `@username`, share optional online presence, send direct Lark Share invitations without room codes, and manage incoming/outgoing requests, blocking, and privacy controls.

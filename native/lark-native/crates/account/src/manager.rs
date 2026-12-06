@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::credentials::{CredentialStore, OsCredentialStore};
@@ -19,12 +20,21 @@ use crate::sync_schema::{
 
 const SESSION_CRED_KEY: &str = "session_v1";
 
+pub struct PendingOAuth {
+    pub state: String,
+    pub verifier: String,
+    pub port: u16,
+    pub cancel: Arc<AtomicBool>,
+    pub result: Arc<Mutex<Option<Result<(String, String), String>>>>,
+    pub expires_at: i64,
+}
+
 pub struct AccountManager {
     state_path: PathBuf,
     backup_path: PathBuf,
     creds: Arc<dyn CredentialStore>,
     pub state: AccountState,
-    pending_pkce: Option<(String, String, u16)>, // (state, code_verifier, port)
+    pending_pkce: Option<PendingOAuth>,
 }
 
 impl AccountManager {
@@ -312,6 +322,56 @@ impl AccountManager {
         ])
     }
 
+    pub fn check_health(&mut self) -> Result<JsonValue, (u16, String)> {
+        let url = format!("{}/health", self.state.api_url.trim_end_matches('/'));
+        let resp = request_json("GET", &url, None, None, 3500).map_err(|e| {
+            self.record_network_failure();
+            (
+                503,
+                format!(
+                    "Account service at {} is unreachable: {}",
+                    self.state.api_url,
+                    redact_tokens(&e.to_string())
+                ),
+            )
+        })?;
+        if (200..300).contains(&resp.status) {
+            self.record_network_success();
+            Ok(json::obj(vec![
+                ("ok", JsonValue::Bool(true)),
+                ("apiUrl", JsonValue::Str(self.state.api_url.clone())),
+            ]))
+        } else {
+            self.record_network_failure();
+            Err((
+                503,
+                format!(
+                    "Account service returned HTTP {}. Try again shortly.",
+                    resp.status
+                ),
+            ))
+        }
+    }
+
+    pub fn set_api_url(&mut self, api_url: &str) -> Result<JsonValue, (u16, String)> {
+        let trimmed = api_url.trim().trim_end_matches('/').to_owned();
+        let is_local_http = trimmed.starts_with("http://127.0.0.1:")
+            || trimmed.starts_with("http://localhost:")
+            || trimmed == "http://127.0.0.1"
+            || trimmed == "http://localhost";
+        if !(trimmed.starts_with("https://") || is_local_http) {
+            return Err((
+                400,
+                "Account Server URL must start with https:// (or http://127.0.0.1 for local testing)."
+                    .to_owned(),
+            ));
+        }
+        self.state.api_url = trimmed;
+        self.state.offline = false;
+        self.save_state();
+        Ok(self.status_json())
+    }
+
     pub fn register(
         &mut self,
         email: &str,
@@ -321,10 +381,28 @@ impl AccountManager {
         bird_avatar: &str,
         local_settings: Option<&JsonValue>,
     ) -> Result<JsonValue, (u16, String)> {
+        let clean_email = email.trim();
+        let clean_user = username.trim();
+        if !clean_email.contains('@') || clean_email.len() < 5 {
+            return Err((400, "Enter a valid email address.".to_owned()));
+        }
+        if !(3..=24).contains(&clean_user.len())
+            || !clean_user
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Err((
+                400,
+                "Username must be 3-24 characters using letters, numbers, _ or -.".to_owned(),
+            ));
+        }
+        if password.len() < 8 {
+            return Err((400, "Password must be at least 8 characters.".to_owned()));
+        }
         let req = json::obj(vec![
-            ("email", JsonValue::Str(email.trim().to_owned())),
+            ("email", JsonValue::Str(clean_email.to_owned())),
             ("password", JsonValue::Str(password.to_owned())),
-            ("username", JsonValue::Str(username.trim().to_owned())),
+            ("username", JsonValue::Str(clean_user.to_owned())),
             ("displayName", JsonValue::Str(display_name.trim().to_owned())),
             ("birdAvatar", JsonValue::Str(bird_avatar.to_owned())),
             ("deviceId", JsonValue::Str(self.state.device_id.clone())),
@@ -347,6 +425,9 @@ impl AccountManager {
         password: &str,
         local_settings: Option<&JsonValue>,
     ) -> Result<JsonValue, (u16, String)> {
+        if identifier.trim().is_empty() || password.is_empty() {
+            return Err((400, "Enter your email or username and password.".to_owned()));
+        }
         let req = json::obj(vec![
             ("identifier", JsonValue::Str(identifier.trim().to_owned())),
             ("password", JsonValue::Str(password.to_owned())),
@@ -364,8 +445,34 @@ impl AccountManager {
         Ok(out)
     }
 
-    /// Starts a system-browser OAuth 2.0 + PKCE flow with a local loopback callback listener.
+    /// Cancels any active browser OAuth PKCE flow immediately.
+    pub fn oauth_cancel(&mut self) -> JsonValue {
+        if let Some(flow) = self.pending_pkce.take() {
+            flow.cancel.store(true, Ordering::SeqCst);
+        }
+        json::obj(vec![
+            ("ok", JsonValue::Bool(true)),
+            ("canceled", JsonValue::Bool(true)),
+        ])
+    }
+
+    /// Starts a system-browser OAuth 2.0 + PKCE flow asynchronously without blocking `serve()`.
     pub fn oauth_start(&mut self, provider: &str) -> Result<JsonValue, (u16, String)> {
+        if let Some(ref existing) = self.pending_pkce {
+            if now_unix_ms() < existing.expires_at && !existing.cancel.load(Ordering::SeqCst) {
+                return Err((
+                    409,
+                    "A browser sign-in is already in progress. Finish it in your browser or cancel first."
+                        .to_owned(),
+                ));
+            }
+            existing.cancel.store(true, Ordering::SeqCst);
+            self.pending_pkce = None;
+        }
+
+        // Preflight check BEFORE opening browser so users never get dumped onto a broken DNS error tab.
+        self.check_health()?;
+
         let (verifier, challenge) = pkce_pair().map_err(|e| (500, e.to_string()))?;
         let oauth_state = random_token_url(16).map_err(|e| (500, e.to_string()))?;
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -374,8 +481,35 @@ impl AccountManager {
             .local_addr()
             .map_err(|e| (500, e.to_string()))?
             .port();
-        drop(listener);
-        self.pending_pkce = Some((oauth_state.clone(), verifier, port));
+        listener
+            .set_nonblocking(true)
+            .map_err(|e| (500, format!("Failed to configure OAuth callback listener: {e}")))?;
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        let result = Arc::new(Mutex::new(None));
+        let expires_at = now_unix_ms() + 180_000;
+
+        let cancel_bg = Arc::clone(&cancel);
+        let result_bg = Arc::clone(&result);
+        std::thread::Builder::new()
+            .name("lark-oauth-cb".to_owned())
+            .spawn(move || {
+                let outcome = wait_for_oauth_callback(listener, &cancel_bg, expires_at);
+                if let Ok(mut guard) = result_bg.lock() {
+                    *guard = Some(outcome);
+                }
+            })
+            .map_err(|e| (500, format!("Failed to start OAuth listener: {e}")))?;
+
+        self.pending_pkce = Some(PendingOAuth {
+            state: oauth_state.clone(),
+            verifier,
+            port,
+            cancel,
+            result,
+            expires_at,
+        });
+
         let redirect_uri = format!("http://127.0.0.1:{port}/lark-oauth-callback");
         let auth_url = format!(
             "{}/v1/auth/oauth/authorize?provider={}&state={}&code_challenge={}&code_challenge_method=S256&redirect_uri={}",
@@ -394,24 +528,53 @@ impl AccountManager {
         ]))
     }
 
-    /// Waits briefly for the loopback OAuth callback and exchanges the PKCE code for tokens.
+    /// Non-blocking poll for browser OAuth completion.
+    pub fn oauth_poll(&mut self, local_settings: Option<&JsonValue>) -> Result<JsonValue, (u16, String)> {
+        let Some(ref flow) = self.pending_pkce else {
+            return Err((400, "No pending browser sign-in.".to_owned()));
+        };
+        let maybe_done = flow
+            .result
+            .lock()
+            .map_err(|_| (500, "OAuth state lock failed.".to_owned()))?
+            .take();
+        let Some(outcome) = maybe_done else {
+            return Ok(json::obj(vec![
+                ("ok", JsonValue::Bool(true)),
+                ("pending", JsonValue::Bool(true)),
+            ]));
+        };
+        match outcome {
+            Ok((code, returned_state)) => self.oauth_complete(&code, &returned_state, local_settings),
+            Err(msg) => {
+                self.pending_pkce = None;
+                Err((408, msg))
+            }
+        }
+    }
+
+    /// Completes PKCE exchange given an authorization code and state.
     pub fn oauth_complete(
         &mut self,
         code: &str,
         returned_state: &str,
         local_settings: Option<&JsonValue>,
     ) -> Result<JsonValue, (u16, String)> {
-        let (expected_state, verifier, port) = self
+        let flow = self
             .pending_pkce
             .take()
             .ok_or_else(|| (400, "No pending OAuth PKCE flow.".to_owned()))?;
-        if expected_state != returned_state {
-            return Err((400, "OAuth state mismatch.".to_owned()));
+        flow.cancel.store(true, Ordering::SeqCst);
+        if now_unix_ms() > flow.expires_at {
+            return Err((408, "Browser sign-in request expired. Please try again.".to_owned()));
         }
-        let redirect_uri = format!("http://127.0.0.1:{port}/lark-oauth-callback");
+        if flow.state != returned_state {
+            return Err((400, "OAuth state mismatch. Please start sign-in again.".to_owned()));
+        }
+        let redirect_uri = format!("http://127.0.0.1:{}/lark-oauth-callback", flow.port);
         let req = json::obj(vec![
             ("code", JsonValue::Str(code.to_owned())),
-            ("codeVerifier", JsonValue::Str(verifier)),
+            ("codeVerifier", JsonValue::Str(flow.verifier)),
             ("redirectUri", JsonValue::Str(redirect_uri)),
             ("deviceId", JsonValue::Str(self.state.device_id.clone())),
             ("deviceName", JsonValue::Str(self.state.device_name.clone())),
@@ -422,60 +585,10 @@ impl AccountManager {
         let sync_probe = self.probe_remote_on_signin(local_settings);
         let mut out = self.status_json();
         if let JsonValue::Obj(ref mut map) = out {
+            map.insert("completed".to_owned(), JsonValue::Bool(true));
             map.insert("syncProbe".to_owned(), sync_probe);
         }
         Ok(out)
-    }
-
-    /// Listens once on the bound loopback port for an OAuth browser redirect (up to `timeout_secs`).
-    pub fn oauth_wait_loopback(&self, timeout_secs: u64) -> Result<(String, String), String> {
-        let (_, _, port) = self
-            .pending_pkce
-            .as_ref()
-            .ok_or_else(|| "No pending OAuth PKCE flow.".to_owned())?;
-        let listener = TcpListener::bind(("127.0.0.1", *port))
-            .map_err(|e| format!("Failed to listen on callback port: {e}"))?;
-        listener
-            .set_nonblocking(false)
-            .map_err(|e| format!("Failed to configure listener: {e}"))?;
-        let deadline = now_unix_ms() + (timeout_secs as i64 * 1000);
-        loop {
-            if now_unix_ms() > deadline {
-                return Err("Timed out waiting for browser sign-in.".to_owned());
-            }
-            if let Ok((mut stream, _)) = listener.accept() {
-                let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-                let mut buf = [0u8; 4096];
-                let n = stream.read(&mut buf).unwrap_or(0);
-                let req_str = String::from_utf8_lossy(&buf[..n]);
-                let first_line = req_str.lines().next().unwrap_or("");
-                let target = first_line.split_whitespace().nth(1).unwrap_or("");
-                let query = target.split_once('?').map(|(_, q)| q).unwrap_or("");
-                let mut code = String::new();
-                let mut state = String::new();
-                for pair in query.split('&') {
-                    if let Some((k, v)) = pair.split_once('=') {
-                        if k == "code" {
-                            code = url_decode(v);
-                        } else if k == "state" {
-                            state = url_decode(v);
-                        }
-                    }
-                }
-                let html = "<!doctype html><html><body style=\"font-family:system-ui;background:#111419;color:#e6edf3;padding:40px;text-align:center\"><h2>Lark Account connected</h2><p>You can close this tab and return to Lark IDE.</p></body></html>";
-                let resp = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                    html.len(),
-                    html
-                );
-                let _ = stream.write_all(resp.as_bytes());
-                let _ = stream.flush();
-                if !code.is_empty() && !state.is_empty() {
-                    return Ok((code, state));
-                }
-                return Err("Missing authorization code in callback.".to_owned());
-            }
-        }
     }
 
     fn probe_remote_on_signin(&mut self, local_settings: Option<&JsonValue>) -> JsonValue {
@@ -976,4 +1089,72 @@ fn url_decode(s: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+fn wait_for_oauth_callback(
+    listener: TcpListener,
+    cancel: &AtomicBool,
+    expires_at: i64,
+) -> Result<(String, String), String> {
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err("Browser sign-in was canceled.".to_owned());
+        }
+        if now_unix_ms() > expires_at {
+            return Err("Timed out waiting for browser sign-in.".to_owned());
+        }
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req_str = String::from_utf8_lossy(&buf[..n]);
+                let first_line = req_str.lines().next().unwrap_or("");
+                let target = first_line.split_whitespace().nth(1).unwrap_or("");
+                if target.starts_with("/favicon.ico") {
+                    let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    continue;
+                }
+                let query = target.split_once('?').map(|(_, q)| q).unwrap_or("");
+                let mut code = String::new();
+                let mut state = String::new();
+                let mut err_desc = String::new();
+                for pair in query.split('&') {
+                    if let Some((k, v)) = pair.split_once('=') {
+                        if k == "code" {
+                            code = url_decode(v);
+                        } else if k == "state" {
+                            state = url_decode(v);
+                        } else if k == "error" {
+                            err_desc = url_decode(v);
+                        }
+                    }
+                }
+                let ok_html = "<!doctype html><html><body style=\"font-family:system-ui;background:#111419;color:#e6edf3;padding:48px;text-align:center\"><h2>Lark Account connected</h2><p>Authentication succeeded. You can close this browser tab and return to Lark Desktop.</p></body></html>";
+                let err_html = "<!doctype html><html><body style=\"font-family:system-ui;background:#111419;color:#e6edf3;padding:48px;text-align:center\"><h2>Sign-in not completed</h2><p>You can close this tab and try again in Lark Desktop.</p></body></html>";
+                let body = if !code.is_empty() && !state.is_empty() { ok_html } else { err_html };
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+                let _ = stream.flush();
+                if !code.is_empty() && !state.is_empty() {
+                    return Ok((code, state));
+                }
+                if !err_desc.is_empty() {
+                    return Err(err_desc);
+                }
+                return Err("Missing authorization code in browser callback.".to_owned());
+            }
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            Err(e) => {
+                return Err(format!("OAuth callback listener failed: {e}"));
+            }
+        }
+    }
 }

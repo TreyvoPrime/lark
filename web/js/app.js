@@ -214,6 +214,13 @@
     if (cmScratch) cmScratch.refresh();
     syncThemeOverlaySelection();
     if (save && settingsView) settingsView.syncFromPayload({ values: state.settings });
+    if (window.ipc && typeof window.ipc.postMessage === "function") {
+      try {
+        const mode = document.documentElement.getAttribute("data-theme-mode") || "dark";
+        const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#111419";
+        window.ipc.postMessage(JSON.stringify({ type: "theme", mode, bg }));
+      } catch (_) {}
+    }
   }
 
   function themeOverlayOpen() {
@@ -3220,6 +3227,7 @@
   }
 
   function openSettingsTab(opts) {
+    exitConsoleFullscreen();
     const options = opts || {};
     closePopovers();
     if (state.active && !isVirtualTab(state.active)) {
@@ -3268,6 +3276,7 @@
       tab.draggable = true;
       tab.dataset.path = path;
       tab.dataset.index = String(index);
+      tab.title = isSettings ? "Settings" : path;
       const label = document.createElement("button");
       label.type = "button";
       label.className = "tab-name";
@@ -3349,6 +3358,19 @@
       tab.append(label, close);
       box.appendChild(tab);
     });
+    if (!box.dataset.wheelBound) {
+      box.dataset.wheelBound = "1";
+      box.addEventListener("wheel", (event) => {
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && box.scrollWidth > box.clientWidth) {
+          box.scrollLeft += event.deltaY;
+          event.preventDefault();
+        }
+      }, { passive: false });
+    }
+    const activeTabEl = box.querySelector(".tab.on");
+    if (activeTabEl && typeof activeTabEl.scrollIntoView === "function") {
+      requestAnimationFrame(() => activeTabEl.scrollIntoView({ inline: "nearest", block: "nearest" }));
+    }
   }
 
   function reorderTab(fromPath, toPath, before) {
@@ -3555,6 +3577,7 @@
 
   let openPathRevision = 0;
   function openPath(path, opts) {
+    exitConsoleFullscreen();
     if (isVirtualTab(path)) {
       openSettingsTab(opts || {});
       return;
@@ -7146,7 +7169,19 @@
     if (cm) cm.refresh();
   }
 
+  function exitConsoleFullscreen() {
+    const center = $("center");
+    if (!center) return;
+    center.classList.remove("console-fullscreen");
+    const fsBtn = $("console-fullscreen");
+    if (fsBtn) {
+      fsBtn.setAttribute("aria-pressed", "false");
+      fsBtn.textContent = "Fullscreen";
+    }
+  }
+
   function setConsoleOpen(open) {
+    if (!open) exitConsoleFullscreen();
     $("center").classList.toggle("console-collapsed", !open);
     $("console-toggle").setAttribute("aria-expanded", String(open));
     refreshAllEditors();
@@ -10464,5 +10499,40 @@
     open: path => openPath(path),
     updated(path, text) { const file = fileByPath(path); if (file) file.content = text; state.dirty.delete(path); renderTabs(); setSaveStatus("Shared · synchronized"); }
   };
+  window.LarkDesktopHost = {
+    async onCloseRequested() {
+      try {
+        if (settingsView && typeof settingsView.flushPending === "function") {
+          await settingsView.flushPending();
+        }
+        await flushSaves();
+        if (state.dirty && state.dirty.size > 0) {
+          const names = Array.from(state.dirty).slice(0, 4).map((p) => p.split("/").pop()).join(", ");
+          const saveAndQuit = window.confirm(`Save changes to ${names} before closing Lark?`);
+          if (saveAndQuit) {
+            await flushSaves();
+          }
+        }
+      } catch (_) {}
+      if (window.ipc && typeof window.ipc.postMessage === "function") {
+        window.ipc.postMessage(JSON.stringify({ type: "closeApproved" }));
+      }
+    }
+  };
+  window.addEventListener("beforeunload", () => {
+    try {
+      if (settingsView && typeof settingsView.flushPending === "function") {
+        settingsView.flushPending();
+      }
+      if (state.settings) {
+        fetch("/api/settings", {
+          method: "PUT",
+          keepalive: true,
+          headers: { "Content-Type": "application/json", "X-Lark": "1" },
+          body: JSON.stringify(state.settings),
+        }).catch(() => {});
+      }
+    } catch (_) {}
+  });
   boot();
 })();

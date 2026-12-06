@@ -46,6 +46,11 @@ public final class AppWindow {
                 WinTaskbar.reclaimAfterLaunch();
                 Thread.sleep(5000);
                 if (!Server.uiFresh()) {
+                    if (lark.Desktop.isDesktop()) {
+                        System.err.println("Lark Desktop native shell did not check in. Silent browser fallback is disabled; use Lark Desktop.exe or open " + url + " intentionally.");
+                        System.err.flush();
+                        return;
+                    }
                     System.out.println("Lark app window still unavailable; opening the default browser.");
                     openDefaultBrowser(url);
                 }
@@ -84,6 +89,18 @@ public final class AppWindow {
 
     private static void openRaw(String url, Path profile) {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (lark.Desktop.isDesktop() && System.getProperty("lark.nativeShell") == null) {
+            // Prefer launching the dedicated Tao+Wry native desktop shell instead of Edge/Chrome --app.
+            for (String candidate : new String[] { "packaging/lark-desktop-shell.exe", "app/lark-desktop-shell.exe", "lark-desktop-shell.exe" }) {
+                File f = new File(candidate);
+                if (f.isFile()) {
+                    try {
+                        new ProcessBuilder(f.getAbsolutePath()).start();
+                        return;
+                    } catch (IOException ignored) {}
+                }
+            }
+        }
         if (os.contains("win")) {
             String local = System.getenv("LOCALAPPDATA");
             String program = System.getenv("ProgramFiles");

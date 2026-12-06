@@ -223,19 +223,40 @@ fn https_curl(
         stdin.write_all(cfg.as_bytes())?;
     }
     let out = child.wait_with_output()?;
+    let map_curl_error = || {
+        let code = out.status.code().unwrap_or(-1);
+        let friendly = match code {
+            6 => "Could not resolve account server host. Check your internet connection or Account Server URL.".to_owned(),
+            7 => "Account server refused connection or is currently offline.".to_owned(),
+            28 => "Connection to account server timed out.".to_owned(),
+            35 | 51 | 58 | 60 | 77 => "Secure HTTPS certificate verification failed for the account server.".to_owned(),
+            _ => {
+                let err = String::from_utf8_lossy(&out.stderr);
+                let msg = redact_tokens(err.trim());
+                if msg.is_empty() {
+                    format!("Account network request failed (code {code}).")
+                } else {
+                    msg
+                }
+            }
+        };
+        io::Error::new(io::ErrorKind::NotConnected, friendly)
+    };
     if !out.status.success() && out.stdout.is_empty() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        return Err(io::Error::other(redact_tokens(err.trim())));
+        return Err(map_curl_error());
     }
     let text = String::from_utf8_lossy(&out.stdout);
     if let Some((body_part, code_part)) = text.rsplit_once("\n__LARK_HTTP_STATUS__:") {
         let status: u16 = code_part.trim().parse().unwrap_or(0);
+        if status == 0 || (!out.status.success() && body_part.trim().is_empty()) {
+            return Err(map_curl_error());
+        }
         Ok(HttpResponse {
             status,
             body: body_part.to_owned(),
         })
     } else {
-        Err(io::Error::other("curl did not return HTTP status"))
+        Err(map_curl_error())
     }
 }
 

@@ -154,23 +154,96 @@ const server = http.createServer(async (req, res) => {
 
   if (m === 'GET' && p === '/health') return send(res, 200, { ok: true, mode: 'dev' });
 
-  // Simple PKCE browser authorize page for testing system-browser OAuth
+  // Browser PKCE OAuth authorize page (supports Sign In & Create Account)
   if (m === 'GET' && p === '/v1/auth/oauth/authorize') {
     const state = url.searchParams.get('state') || '';
     const challenge = url.searchParams.get('code_challenge') || '';
     const redirectUri = url.searchParams.get('redirect_uri') || '';
-    const html = `<!doctype html><html><body style="font-family:system-ui;background:#111419;color:#e6edf3;padding:40px;max-width:420px;margin:0 auto">
-      <h2>Sign in to Lark Account</h2>
+    const errText = url.searchParams.get('error') || '';
+    const esc = (v) => String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const html = `<!doctype html><html><body style="font-family:system-ui;background:#111419;color:#e6edf3;padding:40px;max-width:440px;margin:0 auto">
+      <h2>Lark Account</h2>
+      ${errText ? `<p style="color:#f85149;background:rgba(248,81,73,.12);padding:10px;border-radius:6px">${esc(errText)}</p>` : ''}
+      <form method="POST" action="/v1/auth/oauth/authorize" style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #2b323d">
+        <input type="hidden" name="mode" value="login">
+        <input type="hidden" name="state" value="${esc(state)}">
+        <input type="hidden" name="challenge" value="${esc(challenge)}">
+        <input type="hidden" name="redirect_uri" value="${esc(redirectUri)}">
+        <h3>Sign in</h3>
+        <label>Username or Email<br><input name="identifier" required style="width:100%;padding:8px;margin:6px 0 12px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px"></label>
+        <label>Password<br><input name="password" type="password" required style="width:100%;padding:8px;margin:6px 0 16px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px"></label>
+        <button type="submit" style="padding:10px 16px;background:#3a86ff;color:#fff;border:0;border-radius:6px;cursor:pointer">Sign in to Lark</button>
+      </form>
       <form method="POST" action="/v1/auth/oauth/authorize">
-        <input type="hidden" name="state" value="${state.replace(/"/g, '')}">
-        <input type="hidden" name="challenge" value="${challenge.replace(/"/g, '')}">
-        <input type="hidden" name="redirect_uri" value="${redirectUri.replace(/"/g, '')}">
-        <label>Username or Email<br><input name="identifier" required style="width:100%;padding:8px;margin:6px 0 12px"></label>
-        <label>Password<br><input name="password" type="password" required style="width:100%;padding:8px;margin:6px 0 16px"></label>
-        <button type="submit" style="padding:10px 16px">Continue to Lark</button>
+        <input type="hidden" name="mode" value="register">
+        <input type="hidden" name="state" value="${esc(state)}">
+        <input type="hidden" name="challenge" value="${esc(challenge)}">
+        <input type="hidden" name="redirect_uri" value="${esc(redirectUri)}">
+        <h3>Create account</h3>
+        <label>Email<br><input name="email" type="email" required style="width:100%;padding:8px;margin:6px 0 10px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px"></label>
+        <label>Username<br><input name="username" required pattern="[A-Za-z0-9_\\-]{3,24}" style="width:100%;padding:8px;margin:6px 0 10px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px"></label>
+        <label>Password (8+ characters)<br><input name="password" type="password" minlength="8" required style="width:100%;padding:8px;margin:6px 0 16px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px"></label>
+        <button type="submit" style="padding:10px 16px;background:#238636;color:#fff;border:0;border-radius:6px;cursor:pointer">Create account &amp; continue</button>
       </form></body></html>`;
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(html);
+  }
+
+  if (m === 'POST' && p === '/v1/auth/oauth/authorize') {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+      const mode = form.get('mode') || 'login';
+      const state = form.get('state') || '';
+      const challenge = form.get('challenge') || '';
+      const redirectUri = form.get('redirect_uri') || '';
+      if (!/^http:\/\/127\.0\.0\.1:\d+\/lark-oauth-callback$/.test(redirectUri) || !challenge || !state) {
+        return send(res, 400, { error: 'Invalid OAuth callback parameters.' });
+      }
+      let acc = null;
+      let errMsg = '';
+      if (mode === 'register') {
+        const email = String(form.get('email') || '').trim().toLowerCase();
+        const username = String(form.get('username') || '').trim();
+        const password = String(form.get('password') || '');
+        if (!email.includes('@') || password.length < 8) errMsg = 'Valid email and 8+ character password required.';
+        else if (!validUsername(username)) errMsg = 'Username must be 3-24 characters (letters, numbers, _ or -).';
+        else {
+          const emailHash = sha256(email);
+          const exists = Object.values(db.accounts).some(a => a.emailHash === emailHash || a.usernameLower === username.toLowerCase());
+          if (exists) errMsg = 'That email or username is already registered.';
+          else {
+            const accountId = crypto.randomUUID();
+            acc = {
+              accountId, emailHash, emailMasked: maskEmail(email), passwordHash: hashPassword(password),
+              username, usernameLower: username.toLowerCase(), displayName: username, birdAvatar: 'classic',
+              privacy: { allowFriendRequests: true, sharePresence: false, allowCollabInvites: true, allowJoinRequests: true, dndSuppressNotifications: true },
+            };
+            db.accounts[accountId] = acc;
+          }
+        }
+      } else {
+        const ident = String(form.get('identifier') || '').trim().toLowerCase();
+        const password = String(form.get('password') || '');
+        const identHash = sha256(ident);
+        const found = Object.values(db.accounts).find(a => a.emailHash === identHash || a.usernameLower === ident);
+        if (!found || !verifyPassword(password, found.passwordHash)) errMsg = 'Invalid username/email or password.';
+        else acc = found;
+      }
+      if (errMsg || !acc) {
+        const retryUrl = `/v1/auth/oauth/authorize?state=${encodeURIComponent(state)}&code_challenge=${encodeURIComponent(challenge)}&redirect_uri=${encodeURIComponent(redirectUri)}&error=${encodeURIComponent(errMsg || 'Sign-in failed')}`;
+        res.writeHead(302, { Location: retryUrl });
+        return res.end();
+      }
+      const code = 'lark_code_' + crypto.randomBytes(20).toString('hex');
+      db.pkceCodes[code] = { accountId: acc.accountId, codeChallenge: challenge, redirectUri, expiresAt: Date.now() + 5 * 60 * 1000 };
+      saveStore();
+      const target = `${redirectUri}?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
+      res.writeHead(302, { Location: target });
+      res.end();
+    });
+    return;
   }
 
   let body = {};

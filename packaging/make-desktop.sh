@@ -26,12 +26,12 @@ if ! command -v cargo >/dev/null 2>&1 || ! command -v go >/dev/null 2>&1; then
   exit 1
 fi
 (
-  cd packaging/executable/launcher
+  cd native/lark-desktop-shell
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) target=x86_64-pc-windows-msvc ;; *) target=x86_64-pc-windows-gnu ;; esac
-  cargo build --locked --release --features desktop --target "$target"
-  cp "target/$target/release/lark-executable-launcher.exe" ../../desktop/bin/LarkDesktop.exe
-  cargo build --locked --release --target "$target" --manifest-path ../../../native/lark-native/Cargo.toml
-  cp "../../../native/lark-native/target/$target/release/lark-native.exe" ../../desktop/bin/lark-native.exe
+  cargo build --release --target "$target"
+  cp "target/$target/release/lark-desktop-shell.exe" ../../packaging/desktop/bin/LarkDesktop.exe
+  cargo build --release --target "$target" --manifest-path ../lark-native/Cargo.toml
+  cp "../lark-native/target/$target/release/lark-native.exe" ../../packaging/desktop/bin/lark-native.exe
 )
 cp packaging/desktop/bin/LarkDesktop.exe "packaging/desktop/bin/Lark Desktop.exe"
 (
@@ -92,6 +92,9 @@ stage_desktop() {
   cp packaging/desktop/lark-icon.ico "$stage/app/lark-icon.ico"
   if [ -f packaging/desktop/lark-icon.png ]; then
     cp packaging/desktop/lark-icon.png "$stage/app/lark-icon.png"
+  fi
+  if [ -f packaging/desktop/lark-icon.rgba ]; then
+    cp packaging/desktop/lark-icon.rgba "$stage/app/lark-icon.rgba"
   fi
   if [ -f packaging/desktop/Stamp-LarkAumid.ps1 ]; then
     cp packaging/desktop/Stamp-LarkAumid.ps1 "$stage/app/Stamp-LarkAumid.ps1"

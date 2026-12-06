@@ -247,29 +247,66 @@
         draw();
       };
 
-      const browserBtn = el("button", null, "Browser sign-in");
+      let oauthActive = false;
+      let oauthPollTimer = null;
+
+      const cancelOAuthIfActive = async () => {
+        if (oauthPollTimer) {
+          clearInterval(oauthPollTimer);
+          oauthPollTimer = null;
+        }
+        if (oauthActive) {
+          oauthActive = false;
+          try { await api("account.oauthCancel"); } catch (_) {}
+        }
+      };
+
+      const browserBtn = el("button", null, "Sign in with browser");
       browserBtn.type = "button";
       browserBtn.onclick = async () => {
+        if (oauthActive) return;
         errEl.textContent = "";
+        browserBtn.disabled = true;
         try {
           await api("account.oauthBrowser", { provider: "email" });
-          errEl.textContent = "Finish signing in via your browser…";
-          const res = await api("account.oauthWaitAndComplete", { timeoutSecs: 120 });
-          currentStatus = res;
-          dialog.close();
-          dialog.remove();
-          onPostAuth(res);
+          oauthActive = true;
+          errEl.textContent = "Browser opened — finish signing in there, or click Cancel.";
+          oauthPollTimer = setInterval(async () => {
+            if (!oauthActive) return;
+            try {
+              const pollRes = await api("account.oauthPoll");
+              if (pollRes.pending) return;
+              clearInterval(oauthPollTimer);
+              oauthPollTimer = null;
+              oauthActive = false;
+              browserBtn.disabled = false;
+              currentStatus = pollRes;
+              dialog.close();
+              dialog.remove();
+              onPostAuth(pollRes);
+            } catch (pollErr) {
+              clearInterval(oauthPollTimer);
+              oauthPollTimer = null;
+              oauthActive = false;
+              browserBtn.disabled = false;
+              errEl.textContent = pollErr.message || "Browser sign-in did not complete.";
+            }
+          }, 600);
         } catch (err) {
-          errEl.textContent = err.message;
+          oauthActive = false;
+          browserBtn.disabled = false;
+          errEl.textContent = err.message || "Could not start browser sign-in.";
         }
       };
 
       const cancelBtn = el("button", null, "Cancel");
       cancelBtn.type = "button";
-      cancelBtn.onclick = () => {
+      cancelBtn.onclick = async () => {
+        await cancelOAuthIfActive();
         dialog.close();
         dialog.remove();
       };
+      dialog.addEventListener("cancel", () => { cancelOAuthIfActive(); });
 
       const submitBtn = el("button", "primary", isReg ? "Create account" : "Sign in");
       submitBtn.type = "submit";
