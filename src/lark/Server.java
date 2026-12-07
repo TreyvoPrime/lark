@@ -610,6 +610,29 @@ public final class Server {
                 return;
             }
         }
+        if ("/api/lark-account".equals(path)) {
+            // 5.0.1: Lark Account = GitHub sign-in, settings sync via a secret gist, friends by GitHub username.
+            if (!isLoopbackPeer(exchange)) throw new RequestFail(403, "Account controls are local-only.");
+            if ("GET".equals(method)) {
+                sendJson(exchange, 200, github.accountStatus());
+                return;
+            }
+            if ("POST".equals(method)) {
+                Json.Obj body = body(exchange);
+                String op = body.str("op", "");
+                Json.Obj res = switch (op) {
+                    case "refresh" -> github.accountRefresh();
+                    case "syncPush" -> github.syncPush();
+                    case "syncPull" -> github.syncPull();
+                    case "friendAdd" -> github.friendAdd(body.str("login", ""));
+                    case "friendRemove" -> github.friendRemove(body.str("login", ""));
+                    case "signOut" -> { github.signOut(); yield github.accountStatus(); }
+                    default -> throw new RequestFail(400, "Unknown account action.");
+                };
+                sendJson(exchange, 200, res);
+                return;
+            }
+        }
         if ("/api/account".equals(path) || "/api/friends".equals(path)) {
             if (!isLoopbackPeer(exchange)) throw new RequestFail(403, "Account controls are local-only.");
             if ("GET".equals(method)) {
@@ -1156,7 +1179,37 @@ public final class Server {
         if ("/api/github/pull".equals(path) && "POST".equals(method)) {
             Json.Obj body = body(exchange);
             sendJson(exchange, 200, github.pull(projects, body.str("owner", ""), body.str("repo", ""),
-                    body.str("branch", "main")));
+                    body.str("branch", "main"), body.str("name", "")));
+            return;
+        }
+        if (path.startsWith("/api/git/") && "POST".equals(method)) {
+            String op = path.substring("/api/git/".length());
+            if (!LarkGit.OPS.contains(op)) throw new RequestFail(404, "Unknown Git action.");
+            Json.Obj body = body(exchange);
+            String projectId = body.str("project", "");
+            Path dir = projects.projectDir(projectId);
+            if (LarkGit.WRITES.contains(op)) {
+                // Host review model: while this project is shared, its files only change through
+                // synchronized Share documents, so Git can't rewrite them underneath collaborators.
+                share.guardWrite(projectId, null);
+            }
+            Json.Obj fields = new Json.Obj();
+            switch (op) {
+                case "pull" -> fields.put("token", github.tokenForGit());
+                case "diff" -> fields.put("path", body.str("path", "")).put("staged", body.bool("staged")).put("full", body.bool("full"));
+                case "stage", "unstage" -> fields.put("paths", body.arr("paths") == null ? new Json.Arr() : body.arr("paths"));
+                case "commit" -> {
+                    String login = settings.githubLogin == null ? "" : settings.githubLogin.replaceAll("[^A-Za-z0-9-]", "");
+                    fields.put("message", body.str("message", ""));
+                    if (!login.isBlank()) fields.put("authorName", login).put("authorEmail", login + "@users.noreply.github.com");
+                }
+                case "switch" -> fields.put("name", body.str("name", "")).put("create", body.bool("create")).put("remote", body.bool("remote"));
+                default -> { }
+            }
+            Json.Obj result = LarkGit.call(op, dir, fields, "pull".equals(op) ? 180 : 60);
+            // Helper outcomes (diverged, dirty, auth...) are answers, not transport errors.
+            result.put("result", result.bool("ok")).put("ok", true);
+            sendJson(exchange, 200, result);
             return;
         }
         if ("/api/github/login".equals(path) && "POST".equals(method)) {

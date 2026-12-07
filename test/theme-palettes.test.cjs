@@ -6,7 +6,7 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "..");
 const Chromatic = require(path.join(root, "web", "js", "themes.js"));
 
-test("Ships exactly 8 high-craft curated Chromatic themes with full 8-section schemas and WCAG contrast", () => {
+test("Ships exactly 13 high-craft curated Chromatic themes with full 8-section schemas and WCAG contrast", () => {
   assert.deepEqual(Chromatic.CURATED_ORDER, [
     "lark-dark",
     "lark-light",
@@ -15,7 +15,12 @@ test("Ships exactly 8 high-craft curated Chromatic themes with full 8-section sc
     "arctic",
     "ember",
     "aurora",
-    "graphite"
+    "graphite",
+    "flamingo",
+    "kingfisher",
+    "toucan",
+    "peacock",
+    "cockatiel"
   ]);
 
   const sections = ["application", "workspace", "editor", "syntax", "interaction", "diagnostics", "terminal", "git"];

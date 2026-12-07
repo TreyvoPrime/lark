@@ -40,6 +40,30 @@ jar --create --file dist/lark.jar --main-class lark.Lark -C build . -C . web -C 
 # mis-detect as Mobile/Desktop (installDir is the jar's parent).
 rm -f dist/mobile.marker dist/desktop.marker dist/executable.marker
 echo "Wrote dist/lark.jar"
+# Rust Git helper (Pull, Changed files, Switch branch). Optional for a jar-only build:
+# Lark shows a clear "helper missing" message when it isn't installed.
+if [ "${LARK_SKIP_RUST:-0}" != "1" ] && command -v cargo >/dev/null 2>&1; then
+  mkdir -p packaging/desktop/bin packaging/executable/bin
+  if cargo build --quiet --release --manifest-path native/lark-git/Cargo.toml; then
+    host_bin=native/lark-git/target/release/lark-git
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*) cp native/lark-git/target/release/lark-git.exe packaging/desktop/bin/lark-git.exe ;;
+      Darwin) cp "$host_bin" packaging/desktop/bin/lark-git-mac ;;
+      *) cp "$host_bin" packaging/desktop/bin/lark-git-linux ;;
+    esac
+    echo "Built lark-git for $(uname -s)"
+  else
+    echo "Warning: lark-git did not build; Git panel actions will report the helper as missing." >&2
+  fi
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *)
+    if (rustup target list --installed 2>/dev/null | grep -q x86_64-pc-windows-gnu) && command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
+      cargo build --quiet --release --target x86_64-pc-windows-gnu --manifest-path native/lark-git/Cargo.toml \
+        && cp native/lark-git/target/x86_64-pc-windows-gnu/release/lark-git.exe packaging/desktop/bin/lark-git.exe \
+        && echo "Built lark-git.exe (Windows, cross-compiled)"
+    fi ;;
+  esac
+  if [ -f packaging/desktop/bin/lark-git.exe ]; then cp packaging/desktop/bin/lark-git.exe packaging/executable/bin/lark-git.exe; fi
+fi
 echo "Run portable:     java -jar dist/lark.jar"
 echo "Run desktop:      java -cp dist/lark.jar lark.Desktop"
 echo "Run executable:   java -cp dist/lark.jar lark.Executable"

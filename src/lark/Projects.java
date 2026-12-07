@@ -1092,6 +1092,12 @@ public final class Projects {
         return locks.computeIfAbsent(id, k -> new Object());
     }
 
+    /** True when a project folder (or linked external folder) already uses this name's id. */
+    public boolean nameTaken(String name) {
+        String id = slug(cleanName(name));
+        return Files.exists(root().resolve(id)) || externalDir(id) != null;
+    }
+
     private String uniqueId(String base) {
         String id = base;
         int n = 2;

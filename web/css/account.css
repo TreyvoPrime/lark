@@ -288,3 +288,17 @@
 .share-presence-dot.dnd { background: #f85149; }
 .share-presence-dot.offline,
 .share-presence-dot.unavailable { background: var(--muted); opacity: 0.6; }
+
+/* 5.0.1 Lark Account = GitHub sign-in */
+.account-gh-avatar{display:inline-grid;place-items:center;border-radius:50%;overflow:hidden;background:var(--accent,#e3a45a);color:var(--accent-ink,#1b1408);font-weight:700;font-size:12px;flex:none}
+.account-gh-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.account-pop-note{margin:8px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted,#a3988a)}
+.account-pop-note button{margin-left:4px}
+.sv-account-who{display:inline-flex;align-items:center;gap:8px}
+.sv-friend-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.sv-friend-list li{display:flex;align-items:center;gap:8px}
+.sv-friend-list a{color:var(--accent,#e3a45a)}
+.sv-friends .sv-input{min-width:180px}
+.account-popover button:focus-visible,.sv-friends button:focus-visible,.sv-friends input:focus-visible{outline:2px solid var(--accent,#e3a45a);outline-offset:2px}
+.gh-permissions summary{cursor:pointer}
+.gh-permissions ul{margin:6px 0;padding-left:18px}

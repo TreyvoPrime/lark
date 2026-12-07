@@ -1087,7 +1087,7 @@
           const st = (nativeStatus && nativeStatus.rustBridge) || {};
           const wasmOn = Boolean(root.LarkSearch && root.LarkSearch.wasmLoaded);
           statusBox.append(
-            el("div", "sv-summary-item", `Lark Version: ${envMeta.version || "5.0.0"} (${envMeta.edition || "desktop"})`),
+            el("div", "sv-summary-item", `Lark Version: ${envMeta.version || "5.0.1"} (${envMeta.edition || "desktop"})`),
             el("div", "sv-summary-item", `Settings Core: ${envMeta.settingsEngine === "rust" || !envMeta.settingsEngine ? "Local" : envMeta.settingsEngine}`),
             el("div", "sv-summary-item", st.alive ? `Native Worker: Active (PID ${st.pid}, avg ${st.avgLatencyMs}ms, ${st.nativeCalls} calls)` : `Native Worker: ${st.available ? "Standby" : "Java Fallback"}`),
             el("div", "sv-summary-item", `WASM Accelerator: ${wasmOn ? "Loaded" : "JS Fallback"}`)
@@ -1178,8 +1178,108 @@
         return btn;
       };
 
+      const drawGithub = (st) => {
+        box.replaceChildren();
+        const sec = el("section", "sv-group");
+        sec.appendChild(el("h3", "sv-group-title", "Lark Account"));
+        const list = el("div", "sv-row-list");
+        const msg = el("p", "sv-row-desc", "");
+        msg.id = "sv-account-msg";
+        msg.setAttribute("role", "status");
+        msg.setAttribute("aria-live", "polite");
+        if (!st.signedIn) {
+          const signIn = el("button", "sv-btn sv-btn-primary", st.signInAgain ? "Sign in again" : "Sign in with GitHub");
+          signIn.type = "button";
+          signIn.title = "Opens GitHub to connect your account. Lark never sees your password.";
+          signIn.onclick = () => acc.signIn();
+          list.appendChild(makeRow(
+            st.signInAgain ? "Your GitHub sign-in expired" : "Your Lark Account is your GitHub account",
+            st.signInAgain
+              ? "Sign in again to keep syncing settings, pulling and pushing."
+              : "Sign in with GitHub to back up themes and editor settings to a secret gist and add friends by GitHub username. Everything else works offline without an account.",
+            signIn));
+          list.appendChild(makeRow("Local profile", "Your Share name and bird stay on this computer and work offline.",
+            el("span", "sv-row-desc", st.displayName || "Set your name in Settings › Share")));
+          sec.appendChild(list);
+          box.appendChild(sec);
+          return;
+        }
+        const who = el("div", "sv-account-who");
+        who.append(acc.avatarNode(st, 40), el("strong", null, st.profile.displayName), el("span", "sv-row-desc", " @" + st.profile.username));
+        const out = el("button", "sv-btn", "Sign out");
+        out.type = "button";
+        out.title = "Remove the GitHub sign-in from this computer and forget the sync and friends state";
+        out.onclick = async () => { await acc.signOut(); draw(); };
+        list.appendChild(makeRow("Signed in with GitHub", "Name and picture come from your GitHub profile.", (() => { const w = el("div", "sv-inline-actions"); w.append(who, out); return w; })()));
+
+        const syncBtns = el("div", "sv-inline-actions");
+        const push = el("button", "sv-btn sv-btn-primary", "Back up settings");
+        push.type = "button";
+        push.title = "Save your themes and editor preferences to the secret gist lark-settings.json";
+        push.onclick = async () => { await acc.runSync("syncPush", push); draw(); };
+        const pull = el("button", "sv-btn", "Restore settings");
+        pull.type = "button";
+        pull.title = "Load themes and editor preferences from lark-settings.json";
+        pull.onclick = async () => { await acc.runSync("syncPull", pull); };
+        syncBtns.append(push, pull);
+        list.appendChild(makeRow("Settings sync",
+          st.syncProblem === "gist-permission"
+            ? "Sync is off: Lark's GitHub app doesn't have gist permission yet. Click Back up settings, then Reconnect with sync."
+            : `${st.syncStatusLabel}. Only themes and editor preferences (${st.syncKeys} settings) are synced. Tokens, passwords, keys, Share secrets and project paths never leave this computer. Secret gists are unlisted but not private.`,
+          syncBtns));
+
+        const fr = el("div", "sv-friends");
+        const add = el("form", "sv-inline-actions");
+        const input = el("input", "sv-input");
+        input.placeholder = "GitHub username";
+        input.setAttribute("aria-label", "Friend's GitHub username");
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        const addBtn = el("button", "sv-btn", "Add friend");
+        addBtn.type = "submit";
+        addBtn.title = "Check the username on GitHub and save it to your friends list";
+        add.append(input, addBtn);
+        add.onsubmit = async (ev) => {
+          ev.preventDefault();
+          addBtn.disabled = true;
+          try {
+            await acc.github("friendAdd", { login: input.value });
+            draw();
+          } catch (e) {
+            msg.textContent = e.message;
+          } finally {
+            addBtn.disabled = false;
+          }
+        };
+        const ul = el("ul", "sv-friend-list");
+        (st.friends || []).forEach((f) => {
+          const li = el("li", null);
+          const link = el("a", null, "@" + f.login);
+          link.href = f.profileUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const rm = el("button", "sv-btn sv-btn-quiet", "Remove");
+          rm.type = "button";
+          rm.title = "Remove @" + f.login + " from your friends";
+          rm.setAttribute("aria-label", "Remove @" + f.login);
+          rm.onclick = async () => { await acc.github("friendRemove", { login: f.login }); draw(); };
+          li.append(acc.avatarNode({ profile: { avatar: f.avatar, username: f.login } }, 22), link, rm);
+          ul.appendChild(li);
+        });
+        if (!(st.friends || []).length) ul.appendChild(el("li", "sv-row-desc", "No friends yet. Add someone by their GitHub username."));
+        fr.append(add, ul);
+        list.appendChild(makeRow("Friends", "Saved on this computer and verified with GitHub. Presence and Share invites between friends are coming later.", fr));
+        sec.appendChild(list);
+        sec.appendChild(msg);
+        box.appendChild(sec);
+      };
+
       const draw = async () => {
         const st = await acc.refreshStatus();
+        if (st && st.mode === "github") {
+          drawGithub(st);
+          return;
+        }
         box.replaceChildren();
         if (!st || !st.signedIn || !st.profile) {
           const sec = el("section", "sv-group");
@@ -1779,7 +1879,7 @@
       const nextVals = settingsPayload.values || settingsPayload;
       values = Object.assign({}, nextVals);
       envMeta = {
-        version: settingsPayload.version || envMeta.version || "5.0.0",
+        version: settingsPayload.version || envMeta.version || "5.0.1",
         edition: settingsPayload.edition || envMeta.edition || "desktop",
         javaVersion: settingsPayload.javaVersion || envMeta.javaVersion || "",
         javaHome: settingsPayload.javaHome || envMeta.javaHome || "",

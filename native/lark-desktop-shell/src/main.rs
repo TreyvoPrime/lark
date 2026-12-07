@@ -578,6 +578,7 @@ fn apply_pending_files(root: &Path) {
     for rel in [
         "app/lark.jar",
         "app/lark-native.exe",
+        "app/lark-git.exe",
         "app/lark-desktop-shell.exe",
     ] {
         let target = root.join(rel);

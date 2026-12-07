@@ -11,7 +11,7 @@ import java.util.Set;
 /** Preferences stored in the home folder. The GitHub token never leaves this machine except for GitHub. */
 public final class Settings {
     /** Public release version. */
-    public static final String VERSION = "5.0.0";
+    public static final String VERSION = "5.0.1";
     /** Default public update feed — always the latest GitHub release JSON companion. */
     public static final String DEFAULT_UPDATE_FEED =
             "https://github.com/TreyvoPrime/lark/releases/latest/download/update.json";
@@ -20,11 +20,13 @@ public final class Settings {
     public static final String DEFAULT_THEME = "lark-dark";
     public static final Set<String> CURATED_THEMES = Set.of(
             "lark-dark", "lark-light", "midnight", "obsidian",
-            "arctic", "ember", "aurora", "graphite"
+            "arctic", "ember", "aurora", "graphite",
+            "flamingo", "kingfisher", "toucan", "peacock", "cockatiel"
     );
     public static final Set<String> THEMES = Set.of(
             "lark-dark", "lark-light", "midnight", "obsidian",
-            "arctic", "ember", "aurora", "graphite", "custom"
+            "arctic", "ember", "aurora", "graphite",
+            "flamingo", "kingfisher", "toucan", "peacock", "cockatiel", "custom"
     );
     public static final Set<String> ACCENT_PRESETS = Set.of(
             "match", "teal", "blue", "violet", "emerald", "rose", "amber", "neutral"
@@ -207,6 +209,10 @@ public final class Settings {
     public String githubClientSecret = "";
     public String githubAppSlug = "";
     public String githubAppOrigin = "";
+    /** 5.0.1 Lark Account (GitHub): id of the secret settings gist, last sync time, and saved friends. */
+    public String githubSyncGistId = "";
+    public long githubSyncAt;
+    public String githubFriends = "";
     public String lastProject = "";
     public String updateFeed = "";
     public String skippedUpdate = "";
@@ -372,6 +378,9 @@ public final class Settings {
         if (obj.has("githubClientSecret")) githubClientSecret = obj.str("githubClientSecret", "");
         if (obj.has("githubAppSlug")) githubAppSlug = obj.str("githubAppSlug", "");
         if (obj.has("githubAppOrigin")) githubAppOrigin = obj.str("githubAppOrigin", "");
+        if (obj.has("githubSyncGistId")) githubSyncGistId = obj.str("githubSyncGistId", "").replaceAll("[^A-Za-z0-9]", "");
+        if (obj.has("githubSyncAt")) githubSyncAt = obj.longVal("githubSyncAt");
+        if (obj.has("githubFriends")) githubFriends = obj.str("githubFriends", "");
         if (obj.has("lastProject")) lastProject = obj.str("lastProject", "");
         if (obj.has("updateFeed")) {
             String feedVal = obj.str("updateFeed", "").trim();
@@ -606,6 +615,9 @@ public final class Settings {
                 .put("githubClientSecret", githubClientSecret == null ? "" : githubClientSecret)
                 .put("githubAppSlug", githubAppSlug == null ? "" : githubAppSlug)
                 .put("githubAppOrigin", githubAppOrigin == null ? "" : githubAppOrigin)
+                .put("githubSyncGistId", githubSyncGistId == null ? "" : githubSyncGistId)
+                .put("githubSyncAt", githubSyncAt)
+                .put("githubFriends", githubFriends == null ? "" : githubFriends)
                 .put("lastProject", lastProject == null ? "" : lastProject)
                 .put("updateFeed", updateFeed == null ? "" : updateFeed)
                 .put("skippedUpdate", skippedUpdate == null ? "" : skippedUpdate)
@@ -716,6 +728,10 @@ public final class Settings {
         githubRefreshToken = "";
         githubTokenExpiresAt = 0;
         githubLogin = "";
+        // 5.0.1: signing out also forgets the synced-account state tied to this GitHub login.
+        githubSyncGistId = "";
+        githubSyncAt = 0;
+        githubFriends = "";
     }
 
     public void clearGithubApp() {

@@ -25,6 +25,158 @@
     return data;
   }
 
+  // ---- Lark 5.0.1: the Lark Account is your GitHub sign-in --------------------------------
+  // There is no hosted Lark account server (web.lark.rocks has no /v1 API). The old email/username
+  // registration UI below only appears when LARK_ACCOUNT_API is set for development.
+  let accountMode = "github";
+
+  async function ghAccount(op, body = {}) {
+    const netFetch = root.LarkNet ? root.LarkNet.fetch : fetch;
+    const res = await netFetch("/api/lark-account", op
+      ? { method: "POST", headers: { "Content-Type": "application/json", "X-Lark": "1" }, body: JSON.stringify({ ...body, op }) }
+      : { method: "GET", headers: { "X-Lark": "1" } });
+    const data = await res.json().catch(() => ({ ok: false, error: "Invalid server response." }));
+    if (!res.ok || !data.ok) {
+      const err = new Error(data.error || "Account request failed.");
+      err.status = res.status;
+      throw err;
+    }
+    return normalizeGithub(data);
+  }
+
+  function normalizeGithub(data) {
+    const syncLabel = data.syncProblem === "gist-permission"
+      ? "Sync off: gist permission needed"
+      : data.syncAt ? "Settings backed up " + new Date(data.syncAt).toLocaleString() : "Settings not backed up yet";
+    return {
+      ...data,
+      mode: "github",
+      syncStatusLabel: data.signedIn ? syncLabel : "Not signed in",
+      profile: data.signedIn ? {
+        username: data.login,
+        displayName: data.displayName || data.login,
+        avatar: data.avatar || "",
+        birdAvatar: data.bird || "classic",
+      } : null,
+    };
+  }
+
+  function avatarNode(st, size) {
+    const wrap = el("span", "account-gh-avatar");
+    wrap.style.width = wrap.style.height = size + "px";
+    if (st.profile && st.profile.avatar && /^data:image\/(png|jpeg|gif|webp);base64,/.test(st.profile.avatar)) {
+      const img = document.createElement("img");
+      img.src = st.profile.avatar;
+      img.alt = "";
+      img.width = img.height = size;
+      wrap.appendChild(img);
+    } else {
+      wrap.textContent = ((st.profile && st.profile.username) || "?").slice(0, 1).toUpperCase();
+    }
+    return wrap;
+  }
+
+  function githubSignIn(opts) {
+    closePopover();
+    if (typeof root.LarkGitHubSignIn === "function") root.LarkGitHubSignIn(opts || {});
+    else document.getElementById("github")?.click();
+  }
+
+  function renderGithubPopover() {
+    const st = currentStatus || { signedIn: false };
+    const head = el("div", "account-pop-head");
+    if (!st.signedIn) {
+      const info = el("div", null);
+      info.appendChild(el("div", "account-pop-title", st.signInAgain ? "Sign in again" : "Lark Account"));
+      info.appendChild(el("div", "account-pop-sub", st.signInAgain
+        ? "Your GitHub sign-in expired. Sign in again to keep syncing, pulling and pushing."
+        : "Your Lark Account is your GitHub account. Sign in to back up your themes and editor settings and add friends."));
+      head.appendChild(info);
+      popoverEl.appendChild(head);
+      const row = el("div", "account-pop-row-btns");
+      const signInBtn = el("button", "primary", st.signInAgain ? "Sign in again" : "Sign in with GitHub");
+      signInBtn.type = "button";
+      signInBtn.title = "Opens GitHub to connect your account. Lark never sees your password.";
+      signInBtn.onclick = () => githubSignIn();
+      row.appendChild(signInBtn);
+      popoverEl.appendChild(row);
+      popoverEl.appendChild(el("p", "account-pop-note", "Everything in Lark works offline without signing in. Your local profile (name and bird) stays on this computer."));
+      return;
+    }
+    head.appendChild(avatarNode(st, 30));
+    const info = el("div", null);
+    info.appendChild(el("div", "account-pop-title", st.profile.displayName));
+    info.appendChild(el("div", "account-pop-sub", "@" + st.profile.username + " on GitHub"));
+    head.appendChild(info);
+    popoverEl.appendChild(head);
+    popoverEl.appendChild(el("div", "account-pop-status", st.syncStatusLabel));
+    const actions = el("div", "account-pop-actions");
+    const backup = el("button", null, "Back up settings");
+    backup.type = "button";
+    backup.title = "Save your themes and editor preferences to a secret gist (lark-settings.json) on GitHub";
+    backup.onclick = () => runSync("syncPush", backup);
+    const restore = el("button", null, "Restore settings");
+    restore.type = "button";
+    restore.title = "Load themes and editor preferences from your lark-settings.json gist";
+    restore.onclick = () => runSync("syncPull", restore);
+    const manage = el("button", null, "Account & friends");
+    manage.type = "button";
+    manage.title = "Open Settings › Account";
+    manage.onclick = () => { closePopover(); openAccountSettings(); };
+    const out = el("button", null, "Sign out");
+    out.type = "button";
+    out.title = "Sign out of GitHub on this computer and forget the sync and friends state";
+    out.onclick = () => signOutGithub();
+    actions.append(backup, restore, manage, out);
+    popoverEl.appendChild(actions);
+    const msg = el("p", "account-pop-note", "");
+    msg.id = "account-pop-msg";
+    msg.setAttribute("role", "status");
+    popoverEl.appendChild(msg);
+  }
+
+  async function runSync(op, btn) {
+    const msg = document.getElementById("account-pop-msg") || document.getElementById("sv-account-msg");
+    if (btn) btn.disabled = true;
+    try {
+      currentStatus = await ghAccount(op);
+      if (msg) msg.textContent = op === "syncPush"
+        ? `Backed up ${currentStatus.synced || 0} preferences to your secret gist.`
+        : `Restored ${currentStatus.restored || 0} preferences from GitHub.`;
+      if (op === "syncPull" && typeof root.reloadSettingsFromServer === "function") root.reloadSettingsFromServer();
+      updateToolbarIcon();
+      notifySubscribers();
+    } catch (err) {
+      if (err.status === 401) {
+        currentStatus = { ...(currentStatus || {}), signedIn: false, signInAgain: true };
+        updateToolbarIcon();
+        notifySubscribers();
+      }
+      if (msg) msg.textContent = err.message;
+      if (err.status === 403 && msg && !msg.querySelector("button")) {
+        const re = el("button", "primary", "Reconnect with sync");
+        re.type = "button";
+        re.title = "Sign in again with a fresh Lark GitHub app that can create your settings gist";
+        re.onclick = () => githubSignIn({ reset: true });
+        msg.append(" ", re);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function signOutGithub() {
+    try {
+      currentStatus = await ghAccount("signOut");
+    } catch (_) {
+      currentStatus = { signedIn: false, mode: "github" };
+    }
+    if (root.LarkGitHubSignedOut) root.LarkGitHubSignedOut();
+    updateToolbarIcon();
+    closePopover();
+    notifySubscribers();
+  }
+
   function el(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -38,7 +190,13 @@
     const avatarWrap = btn.querySelector(".account-btn-avatar");
     if (!avatarWrap) return;
     avatarWrap.replaceChildren();
-    if (currentStatus && currentStatus.signedIn && currentStatus.profile && root.LarkBirds) {
+    if (accountMode === "github" && currentStatus && currentStatus.signedIn && currentStatus.profile) {
+      avatarWrap.appendChild(avatarNode(currentStatus, 18));
+      btn.title = `@${currentStatus.profile.username} · ${currentStatus.syncStatusLabel}`;
+    } else if (accountMode === "github" && currentStatus && currentStatus.signInAgain) {
+      avatarWrap.innerHTML = DEFAULT_USER_SVG;
+      btn.title = "Lark Account · Sign in again";
+    } else if (currentStatus && currentStatus.signedIn && currentStatus.profile && root.LarkBirds) {
       avatarWrap.appendChild(root.LarkBirds.make(currentStatus.profile.birdAvatar || "classic", 18));
       btn.title = `${currentStatus.profile.displayName || currentStatus.profile.username} · ${currentStatus.syncStatusLabel || "Lark Account"}`;
     } else {
@@ -50,6 +208,10 @@
   function renderPopover() {
     if (!popoverEl) return;
     popoverEl.replaceChildren();
+    if (accountMode === "github") {
+      renderGithubPopover();
+      return;
+    }
     const st = currentStatus || { signedIn: false };
 
     if (!st.signedIn || !st.profile) {
@@ -171,6 +333,10 @@
   }
 
   function openAuthDialog(mode = "login") {
+    if (accountMode === "github") {
+      githubSignIn();
+      return;
+    }
     const dialog = document.createElement("dialog");
     dialog.className = "account-dialog";
     let currentMode = mode;
@@ -423,6 +589,18 @@
 
   async function refreshStatus() {
     try {
+      const gh = await ghAccount("");
+      accountMode = gh.devAccountApi ? "legacy" : "github";
+      if (accountMode === "github") {
+        currentStatus = gh;
+        updateToolbarIcon();
+        notifySubscribers();
+        return currentStatus;
+      }
+    } catch (_) {
+      // Older server without /api/lark-account: fall back to the legacy account RPC.
+    }
+    try {
       currentStatus = await api("account.status");
       updateToolbarIcon();
       return currentStatus;
@@ -480,7 +658,7 @@
   }
 
   async function pollEvents() {
-    if (!currentStatus || !currentStatus.signedIn) return;
+    if (accountMode === "github" || !currentStatus || !currentStatus.signedIn) return;
     try {
       const res = await api("account.events");
       (res.events || []).forEach((evt) => {
@@ -524,6 +702,10 @@
     // Initialize asynchronously so IDE startup and typing are never blocked.
     setTimeout(() => {
       refreshStatus().then(() => {
+        if (accountMode === "github") {
+          if (currentStatus && currentStatus.signedIn) ghAccount("refresh").then((st) => { currentStatus = st; updateToolbarIcon(); notifySubscribers(); }).catch(() => {});
+          return;
+        }
         if (currentStatus && currentStatus.signedIn && currentStatus.syncEnabled) {
           api("account.syncNow").then((res) => {
             currentStatus = res;
@@ -540,6 +722,12 @@
 
   root.LarkAccount = {
     api,
+    github: ghAccount,
+    mode: () => accountMode,
+    signIn: githubSignIn,
+    signOut: signOutGithub,
+    runSync,
+    avatarNode,
     refreshStatus,
     getStatus: () => currentStatus,
     openAuthDialog,

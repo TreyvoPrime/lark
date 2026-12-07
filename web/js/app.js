@@ -1,7 +1,8 @@
 (function () {
   const CHROMATIC = window.LarkThemes;
   const THEME_IDS = (CHROMATIC && CHROMATIC.CURATED_ORDER) || [
-    "lark-dark", "lark-light", "midnight", "obsidian", "arctic", "ember", "aurora", "graphite"
+    "lark-dark", "lark-light", "midnight", "obsidian", "arctic", "ember", "aurora", "graphite",
+    "flamingo", "kingfisher", "toucan", "peacock", "cockatiel"
   ];
   const BOOT_ID = (typeof crypto !== "undefined" && crypto.randomUUID)
     ? crypto.randomUUID()
@@ -117,7 +118,7 @@
   async function api(method, path, body, skipLocal = false) {
     // Guests may watch, stop and answer their OWN local run jobs (started through /api/share/run).
     const guestLocalJob = /^\/api\/run\/[^/]+(\/(stop|input))?$/.test(path);
-    if (sharedGuest && !guestLocalJob && (/^\/api\/(run|debug|tests|terminal|check|github|recovery)(\/|$)/.test(path) || (path.startsWith("/api/projects/") && method !== "GET")))
+    if (sharedGuest && !guestLocalJob && (/^\/api\/(run|debug|tests|terminal|check|github|git|recovery)(\/|$)/.test(path) || (path.startsWith("/api/projects/") && method !== "GET")))
       throw new Error("Shared guests cannot execute host tools or change the shared file structure.");
     if (method === "POST" && /^\/api\/(run|debug|tests|terminal)$/.test(path) && window.LarkShareEditing?.sessionActive()) await window.LarkShareEditing.flush();
     if (!skipLocal) await window.LarkLocalFiles.before(method, path, body);
@@ -3484,7 +3485,9 @@
             return;
           }
           if (act === "github") {
-            $("gh")?.click();
+            // 5.0.1: the Home button used to click a non-existent #gh element, so after Home
+            // re-rendered (for example after a clone) "Clone Repository…" did nothing.
+            openCloneFromHome();
             return;
           }
           const btn = document.querySelector(`#menu-project [data-act="${act}"]`);
@@ -3511,9 +3514,9 @@
         },
         openChangelog: () => {
           formDialog({
-            title: `What's New in Lark ${state.settings?.version || "5.0.0"}`,
+            title: `What's New in Lark ${state.settings?.version || "5.0.1"}`,
             ok: "Close",
-            note: "• Design System 2.0: Single-column Project, File, Code, Tools, and Layout menus with keyboard navigation.\n• Scalable Lark Blocks Library: Two-pane category browser with search, favorites, preview, and full-area green drag preview.\n• Lark Home & Glare Removal: Calm asymmetric workspace launcher and uniform neutral surfaces across all themes.\n• Lark Share Collaboration Hub: Streamlined Host, Join, Nearby Sessions, and active session status.",
+            note: "5.0.1\n• Pull from GitHub: a Pull button next to Push that only fast-forwards and never overwrites uncommitted work.\n• Changed files: see Modified, New, Deleted and Renamed files, view colored diffs, stage files and commit.\n• Switch branch: see your current branch, switch to local or remote branches, or create a new one.\n• Five new colorful themes: Flamingo (pink), Kingfisher, Toucan, Peacock and Cockatiel.\n\n5.0.0\n• Design System 2.0: Single-column Project, File, Code, Tools, and Layout menus with keyboard navigation.\n• Scalable Lark Blocks Library: Two-pane category browser with search, favorites, preview, and full-area green drag preview.\n• Lark Home & Glare Removal: Calm asymmetric workspace launcher and uniform neutral surfaces across all themes.\n• Lark Share Collaboration Hub: Streamlined Host, Join, Nearby Sessions, and active session status.",
             fields: [],
           }).catch(() => {});
         },
@@ -4592,6 +4595,7 @@
     state.dirty.clear();
     setSplit(false, "a");
     renderRunConfigMenu();
+    if (!sharedGuest) setTimeout(() => loadGitBranches().catch(() => {}), 0);
     state.timers.forEach((timer) => clearTimeout(timer));
     state.timers.clear();
     docs.clear();
@@ -7735,6 +7739,7 @@
     const scrim = $("scrim");
     drawer.hidden = false;
     scrim.hidden = false;
+    refreshGitPanel();
     requestAnimationFrame(() => {
       drawer.classList.add("show");
       scrim.classList.add("show");
@@ -7839,6 +7844,7 @@
               settingsView.syncFromPayload({ values: state.settings });
             }
             toast("Signed in as @" + (status.login || "GitHub"));
+            window.LarkAccount?.refreshStatus?.();
             loadRepos();
           }
         } catch (err) {
@@ -7986,20 +7992,412 @@
     }
   }
 
-  async function cloneRepo(repo) {
+  let cloneBusy = false;
+  async function cloneRepo(repo, name) {
+    if (cloneBusy) return;
+    cloneBusy = true;
     $("gh-result").textContent = "Cloning " + repo.fullName + "…";
     try {
       const data = await api("POST", "/api/github/pull", {
         owner: repo.owner,
         repo: repo.name,
-        branch: repo.defaultBranch || "main"
+        branch: repo.defaultBranch || "main",
+        name: name || ""
       });
+      $("gh-result").textContent = "";
       toast("Cloned " + repo.fullName + " (" + data.files + " files)");
       closeDrawer();
       await refreshProjects(data.id);
     } catch (err) {
+      if (err.status === 409) {
+        cloneBusy = false;
+        return resolveCloneNameClash(repo, name || repo.name, err.message);
+      }
       $("gh-result").textContent = err.message;
+    } finally {
+      cloneBusy = false;
     }
+  }
+
+  async function resolveCloneNameClash(repo, taken, message) {
+    $("gh-result").textContent = message;
+    const existing = (state.projects || []).find(p => p.id === taken.toLowerCase() || p.name === taken);
+    const choice = await formDialog({
+      title: "Folder already exists",
+      ok: "Continue",
+      note: message,
+      fields: [
+        { name: "action", label: "What would you like to do?", type: "select", value: existing ? "open" : "rename",
+          options: (existing ? [["open", "Open the existing project"]] : []).concat([["rename", "Clone into a new folder name"]]) },
+        { name: "name", label: "New folder name", value: taken + "-copy" }
+      ]
+    });
+    if (!choice) return;
+    if (choice.action === "open" && existing) {
+      closeDrawer();
+      return openProject(existing.id).catch(e => toast(e.message));
+    }
+    const next = (choice.name || "").trim();
+    if (!next) { $("gh-result").textContent = "Type a folder name to clone into."; return; }
+    return cloneRepo(repo, next);
+  }
+
+  function openCloneFromHome() {
+    openDrawer();
+    showGithub();
+    setTimeout(() => (state.settings?.tokenSet ? $("gh-filter") : $("gh-oauth"))?.focus(), 200);
+  }
+
+
+  // ---- Local Git: Pull, Changed files, Switch branch (logic lives in the Rust lark-git helper) ----
+  const gitPanel = { files: [], diff: null, side: false, busy: false };
+
+  async function gitCall(op, extra) {
+    if (!state.project) throw new Error("Open a project first.");
+    return api("POST", "/api/git/" + op, Object.assign({ project: state.project.id }, extra || {}));
+  }
+
+  function gitSay(message, tone) {
+    const el = $("git-result");
+    if (!el) return;
+    el.textContent = message || "";
+    el.dataset.tone = tone || "";
+  }
+
+  async function refreshAfterGitChange() {
+    // The project watcher reconciles disk changes: clean editors update, unsaved ones keep
+    // their text and are flagged as changed outside Lark.
+    try { if (projectWatch && projectWatch.project === state.project?.id) await reconcileProjectWatch(projectWatch); } catch (_) {}
+    await Promise.allSettled([loadGitChanges(), loadGitBranches()]);
+  }
+
+  function unsavedCount() {
+    return state.dirty ? state.dirty.size : 0;
+  }
+
+  async function pullProject() {
+    if (!state.project) return toast("Open a project first.");
+    if (gitPanel.busy) return;
+    const btn = $("gh-pull");
+    const unsaved = unsavedCount();
+    if (unsaved && !window.confirm("You have " + unsaved + " unsaved editor tab" + (unsaved === 1 ? "" : "s") + ". Pull will keep your unsaved text open, but files that change on GitHub will be marked as changed outside Lark. Continue?")) return;
+    gitPanel.busy = true;
+    btn.disabled = true;
+    $("gh-result").textContent = "Pulling from GitHub…";
+    try {
+      const r = await gitCall("pull");
+      $("gh-result").textContent = r.message || (r.result ? "Pulled." : "Pull didn't finish.");
+      $("gh-result").dataset.tone = r.result ? "ok" : "warn";
+      if (r.code === "auth" || r.signIn) showGitSignInAgain(r.message);
+      if (r.code === "updated") {
+        toast(r.message);
+        await refreshAfterGitChange();
+      } else if (r.files && r.files.length && (r.code === "dirty" || r.code === "untracked-conflict")) {
+        $("gh-result").textContent += " Files: " + r.files.slice(0, 8).join(", ") + (r.files.length > 8 ? "…" : "");
+      }
+    } catch (err) {
+      $("gh-result").textContent = err.message;
+      $("gh-result").dataset.tone = "warn";
+    } finally {
+      gitPanel.busy = false;
+      btn.disabled = false;
+    }
+  }
+
+  function showGitSignInAgain(message) {
+    const box = $("gh-result");
+    const again = document.createElement("button");
+    again.type = "button";
+    again.className = "gh-btn quiet git-signin-again";
+    again.textContent = "Sign in again";
+    again.title = "Your GitHub sign-in expired. Reconnect to keep pulling and pushing.";
+    again.addEventListener("click", () => $("gh-oauth")?.click() || startGithubSignIn());
+    box.append(" ", again);
+    again.focus();
+  }
+
+  // 5.0.1: the Lark Account popover signs in through the same GitHub flow as the drawer.
+  window.LarkGitHubSignIn = (opts) => {
+    openDrawer();
+    startGithubSignIn();
+    signIn(opts || {});
+  };
+  window.LarkGitHubSignedOut = () => {
+    if (state.settings) {
+      state.settings.tokenSet = false;
+      state.settings.githubLogin = "";
+    }
+    githubRepos = [];
+    githubTarget = null;
+    showGithub();
+  };
+
+  function startGithubSignIn() {
+    $("gh-signed-out").hidden = false;
+    $("gh-signed-in").hidden = true;
+    $("gh-oauth")?.focus();
+  }
+
+  const GIT_LABEL_TONE = { Modified: "modified", New: "added", Deleted: "deleted", Renamed: "renamed", Conflict: "conflict" };
+
+  async function loadGitChanges() {
+    const list = $("git-changes-list");
+    if (!list) return;
+    if (!state.project) { list.textContent = ""; $("git-changes-empty").hidden = true; return; }
+    try {
+      const r = await gitCall("changes");
+      if (!r.result) {
+        list.textContent = "";
+        $("git-changes-empty").hidden = false;
+        $("git-changes-empty").textContent = r.message;
+        $("git-commit").disabled = true;
+        return;
+      }
+      gitPanel.files = r.files || [];
+      renderGitChanges();
+    } catch (err) {
+      list.textContent = "";
+      $("git-changes-empty").hidden = false;
+      $("git-changes-empty").textContent = err.message;
+    }
+  }
+
+  function renderGitChanges() {
+    const list = $("git-changes-list");
+    list.textContent = "";
+    const files = gitPanel.files;
+    $("git-changes-empty").hidden = files.length > 0;
+    $("git-changes-empty").textContent = "No changes since your last commit.";
+    $("git-commit").disabled = !files.some(f => f.staged);
+    files.forEach((f) => {
+      const li = document.createElement("li");
+      li.className = "git-change";
+      const tone = GIT_LABEL_TONE[f.label] || "modified";
+      const badge = document.createElement("span");
+      badge.className = "git-badge git-" + tone;
+      badge.textContent = f.label;
+      badge.title = f.label === "New" ? "New file Git hasn't committed yet" : f.label === "Renamed" ? "Renamed from " + (f.origPath || "another name") : f.label + " since your last commit";
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "git-change-name";
+      open.textContent = f.path;
+      open.title = "Show what changed in " + f.path + (f.origPath ? " (was " + f.origPath + ")" : "");
+      open.setAttribute("aria-label", f.label + ": " + f.path + ". Show diff");
+      open.addEventListener("click", () => openGitDiff(f, false));
+      const stage = document.createElement("input");
+      stage.type = "checkbox";
+      stage.className = "git-stage";
+      stage.checked = Boolean(f.staged && !f.unstaged);
+      stage.indeterminate = Boolean(f.staged && f.unstaged);
+      stage.title = stage.checked ? "Staged: will be included in the next commit. Untick to unstage." : "Tick to stage this file for the next commit.";
+      stage.setAttribute("aria-label", (stage.checked ? "Unstage " : "Stage ") + f.path);
+      stage.disabled = f.label === "Conflict";
+      stage.addEventListener("change", async () => {
+        stage.disabled = true;
+        try {
+          const paths = [f.path].concat(f.origPath && !stage.checked ? [f.origPath] : []);
+          const r = await gitCall(stage.checked ? "stage" : "unstage", { paths });
+          if (!r.result) gitSay(r.message, "warn");
+        } catch (err) { gitSay(err.message, "warn"); }
+        await loadGitChanges();
+      });
+      li.append(stage, badge, open);
+      list.appendChild(li);
+    });
+  }
+
+  async function commitStaged() {
+    const msg = $("git-commit-message").value.trim();
+    if (!msg) { gitSay("Write a short commit message first.", "warn"); $("git-commit-message").focus(); return; }
+    await flushSaves();
+    try {
+      const r = await gitCall("commit", { message: msg });
+      gitSay(r.message, r.result ? "ok" : "warn");
+      if (r.result) $("git-commit-message").value = "";
+    } catch (err) { gitSay(err.message, "warn"); }
+    await loadGitChanges();
+  }
+
+  async function openGitDiff(file, full) {
+    const overlay = $("git-diff");
+    gitPanel.diff = { file, full };
+    $("git-diff-title").textContent = (file.label ? file.label + ": " : "") + file.path;
+    $("git-diff-body").textContent = "Loading…";
+    $("git-diff-stats").textContent = "";
+    $("git-diff-full").hidden = true;
+    overlay.hidden = false;
+    gitPanel.returnFocus = document.activeElement;
+    $("git-diff-close").focus();
+    try {
+      let r = await gitCall("diff", { path: file.path, staged: Boolean(file.staged && !file.unstaged), full: Boolean(full) });
+      gitPanel.diffData = r;
+      renderGitDiff();
+    } catch (err) {
+      $("git-diff-body").textContent = err.message;
+    }
+  }
+
+  function renderGitDiff() {
+    const r = gitPanel.diffData;
+    const body = $("git-diff-body");
+    body.textContent = "";
+    $("git-diff-mode").textContent = gitPanel.side ? "Inline" : "Side by side";
+    $("git-diff-mode").setAttribute("aria-pressed", String(gitPanel.side));
+    if (!r) return;
+    if (!r.result) { body.textContent = r.message; return; }
+    if (r.binary) {
+      const p = document.createElement("p");
+      p.className = "git-empty";
+      p.textContent = "Binary file, no preview.";
+      body.appendChild(p);
+      return;
+    }
+    $("git-diff-stats").textContent = "+" + (r.added || 0) + " −" + (r.removed || 0);
+    $("git-diff-stats").setAttribute("aria-label", (r.added || 0) + " lines added, " + (r.removed || 0) + " lines removed");
+    $("git-diff-full").hidden = !r.truncated;
+    const lines = r.lines || [];
+    if (!lines.length) { body.textContent = "No line changes (only file mode or name changed)."; return; }
+    const table = document.createElement("table");
+    table.className = "git-diff-table" + (gitPanel.side ? " side" : "");
+    // Fixed column widths (table-layout: fixed would otherwise split the columns evenly
+    // because the first row is a full-width hunk header).
+    const colgroup = document.createElement("colgroup");
+    (gitPanel.side ? ["46px", "", "46px", ""] : ["46px", "46px", "18px", ""]).forEach((w) => {
+      const col = document.createElement("col");
+      if (w) col.style.width = w;
+      colgroup.appendChild(col);
+    });
+    table.appendChild(colgroup);
+    const frag = document.createDocumentFragment();
+    const cell = (tr, cls, text) => { const td = document.createElement("td"); td.className = cls; td.textContent = text == null ? "" : String(text); tr.appendChild(td); return td; };
+    if (!gitPanel.side) {
+      lines.forEach((l) => {
+        const tr = document.createElement("tr");
+        tr.className = "dl-" + l.k;
+        cell(tr, "ln", l.o); cell(tr, "ln", l.n);
+        cell(tr, "mk", l.k === "add" ? "+" : l.k === "del" ? "−" : "");
+        cell(tr, "tx", l.t);
+        frag.appendChild(tr);
+      });
+    } else {
+      // Pair removed and added runs into rows: old on the left, new on the right.
+      let i = 0;
+      while (i < lines.length) {
+        const l = lines[i];
+        if (l.k === "del" || l.k === "add") {
+          const dels = [], adds = [];
+          while (i < lines.length && lines[i].k === "del") dels.push(lines[i++]);
+          while (i < lines.length && lines[i].k === "add") adds.push(lines[i++]);
+          for (let j = 0; j < Math.max(dels.length, adds.length); j++) {
+            const tr = document.createElement("tr");
+            const d = dels[j], a = adds[j];
+            cell(tr, "ln", d?.o); cell(tr, "tx " + (d ? "dl-del" : "dl-gap"), d?.t);
+            cell(tr, "ln", a?.n); cell(tr, "tx " + (a ? "dl-add" : "dl-gap"), a?.t);
+            frag.appendChild(tr);
+          }
+          continue;
+        }
+        const tr = document.createElement("tr");
+        tr.className = "dl-" + l.k;
+        if (l.k === "hunk" || l.k === "meta") { const td = cell(tr, "tx", l.t); td.colSpan = 4; }
+        else { cell(tr, "ln", l.o); cell(tr, "tx", l.t); cell(tr, "ln", l.n); cell(tr, "tx", l.t); }
+        frag.appendChild(tr);
+        i++;
+      }
+    }
+    table.appendChild(frag);
+    body.appendChild(table);
+    if (r.truncated) {
+      const more = document.createElement("p");
+      more.className = "git-empty";
+      more.textContent = "Showing the first " + lines.length + " of " + r.totalLines + " lines. Use Show full diff to see everything.";
+      body.appendChild(more);
+    }
+  }
+
+  function closeGitDiff() {
+    $("git-diff").hidden = true;
+    gitPanel.diffData = null;
+    if (gitPanel.returnFocus && gitPanel.returnFocus.focus) gitPanel.returnFocus.focus();
+  }
+
+  async function loadGitBranches() {
+    const sel = $("git-branch-select");
+    if (!sel || !state.project) return;
+    try {
+      const r = await gitCall("branches");
+      sel.textContent = "";
+      if (!r.result) {
+        $("git-branch-current").textContent = "Not a Git repository";
+        sel.disabled = true; $("git-branch-new").disabled = true;
+        return;
+      }
+      sel.disabled = false; $("git-branch-new").disabled = false;
+      $("git-branch-current").textContent = r.current || "(detached)";
+      const statusBranch = $("status-branch");
+      if (statusBranch) { statusBranch.hidden = !r.current; statusBranch.textContent = r.current ? "⎇ " + r.current : ""; }
+      const placeholder = new Option("Switch branch…", "");
+      placeholder.disabled = true; placeholder.selected = true;
+      sel.appendChild(placeholder);
+      const local = document.createElement("optgroup"); local.label = "On this computer";
+      (r.local || []).forEach(b => { const o = new Option(b.name + (b.name === r.current ? " (current)" : ""), "local:" + b.name); o.disabled = b.name === r.current; local.appendChild(o); });
+      sel.appendChild(local);
+      const localNames = new Set((r.local || []).map(b => b.name));
+      const remotes = (r.remote || []).filter(n => !localNames.has(n.split("/").slice(1).join("/")));
+      if (remotes.length) {
+        const rg = document.createElement("optgroup"); rg.label = "On GitHub (remote)";
+        remotes.forEach(n => rg.appendChild(new Option(n, "remote:" + n)));
+        sel.appendChild(rg);
+      }
+    } catch (err) {
+      $("git-branch-current").textContent = "Unavailable";
+      sel.disabled = true; $("git-branch-new").disabled = true;
+      gitSay(err.message, "warn");
+    }
+  }
+
+  async function switchGitBranch(name, opts) {
+    const unsaved = unsavedCount();
+    if (unsaved) {
+      if (!window.confirm("You have " + unsaved + " unsaved editor tab" + (unsaved === 1 ? "" : "s") + ". Save them and continue? (Lark saves first; if that leaves uncommitted changes, switching is blocked so nothing is lost.)")) { await loadGitBranches(); return; }
+      await flushSaves();
+    }
+    try {
+      const r = await gitCall("switch", Object.assign({ name }, opts || {}));
+      gitSay(r.message + (r.files && r.files.length ? " Files: " + r.files.slice(0, 6).join(", ") : ""), r.result ? "ok" : "warn");
+      if (r.result) { toast(r.message); await refreshAfterGitChange(); }
+      else await loadGitBranches();
+    } catch (err) { gitSay(err.message, "warn"); await loadGitBranches(); }
+  }
+
+  function gitBranchNameProblem(name) {
+    // Mirrors lark-git's rules for instant feedback; the helper re-checks with Git.
+    if (!name.trim()) return "Type a branch name.";
+    if (/\s/.test(name)) return "Branch names can't contain spaces. Try dashes instead, like my-feature.";
+    if (/^[-./]/.test(name)) return "Branch names can't start with -, . or /.";
+    if (/[/.]$/.test(name) || /\.lock$/.test(name)) return "Branch names can't end with /, . or .lock.";
+    if (/\.\.|\/\/|@\{/.test(name) || name === "HEAD" || name === "@") return "That branch name isn't allowed by Git.";
+    if (/[~^:?*[\\\x00-\x1f\x7f]/.test(name)) return "Branch names can't contain ~ ^ : ? * [ or \\.";
+    if (name.length > 100) return "Branch names must be 100 characters or fewer.";
+    return "";
+  }
+
+  async function newGitBranch() {
+    if (!state.project) return toast("Open a project first.");
+    const choice = await formDialog({ title: "New branch", ok: "Create and switch", note: "Use letters, numbers, dashes and slashes, like feature/login. Your current changes come with you.", fields: [{ name: "name", label: "Branch name", value: "" }] });
+    if (!choice) return;
+    const name = choice.name.trim();
+    const problem = gitBranchNameProblem(name);
+    if (problem) { gitSay(problem, "warn"); return; }
+    await switchGitBranch(name, { create: true });
+  }
+
+  function refreshGitPanel() {
+    if (!$("git-local")) return;
+    $("git-local").hidden = !state.project;
+    if (!state.project) return;
+    loadGitBranches();
+    loadGitChanges();
   }
 
   function clampPanel(value, min, max, fallback) {
@@ -9405,9 +9803,35 @@
           settingsView.syncFromPayload({ values: state.settings });
         }
         toast("Signed out of GitHub.");
+        window.LarkAccount?.refreshStatus?.();
       }).catch((err) => toast(err.message));
     });
     $("gh-push").addEventListener("click", () => pushProject(false));
+    $("gh-pull").addEventListener("click", () => pullProject());
+    $("status-branch")?.addEventListener("click", () => { $("github")?.click(); setTimeout(() => $("git-branch-select")?.focus(), 220); });
+    $("git-changes-refresh").addEventListener("click", () => loadGitChanges());
+    $("git-commit").addEventListener("click", () => commitStaged());
+    $("git-commit-message").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commitStaged(); } });
+    $("git-branch-new").addEventListener("click", () => newGitBranch());
+    $("git-branch-select").addEventListener("change", (e) => {
+      const v = e.target.value || "";
+      if (v.startsWith("local:")) switchGitBranch(v.slice(6));
+      else if (v.startsWith("remote:")) switchGitBranch(v.slice(7), { remote: true });
+    });
+    $("git-diff-close").addEventListener("click", () => closeGitDiff());
+    $("git-diff-mode").addEventListener("click", () => { gitPanel.side = !gitPanel.side; renderGitDiff(); });
+    $("git-diff-full").addEventListener("click", () => gitPanel.diff && openGitDiff(gitPanel.diff.file, true));
+    $("git-diff").addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.stopPropagation(); closeGitDiff(); }
+      if (e.key === "Tab") {
+        // Keep keyboard focus inside the diff dialog.
+        const items = [...$("git-diff").querySelectorAll("button:not([hidden]), [tabindex='0']")].filter(x => !x.hidden);
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+    $("git-diff").addEventListener("click", (e) => { if (e.target === $("git-diff")) closeGitDiff(); });
     $("gh-new-repo").addEventListener("click", () => pushProject(true));
     $("tab-output").addEventListener("click", () => showConsoleTab("output"));
     $("tab-problems").addEventListener("click", () => showConsoleTab("problems"));

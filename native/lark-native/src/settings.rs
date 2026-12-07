@@ -172,6 +172,26 @@ const THEME_OPTIONS: &[OptionItem] = &[
         label: "Graphite",
     },
     OptionItem {
+        value: "flamingo",
+        label: "Flamingo",
+    },
+    OptionItem {
+        value: "kingfisher",
+        label: "Kingfisher",
+    },
+    OptionItem {
+        value: "toucan",
+        label: "Toucan",
+    },
+    OptionItem {
+        value: "peacock",
+        label: "Peacock",
+    },
+    OptionItem {
+        value: "cockatiel",
+        label: "Cockatiel",
+    },
+    OptionItem {
         value: "custom",
         label: "Custom Theme",
     },
@@ -214,6 +234,26 @@ const SYNTAX_OPTIONS: &[OptionItem] = &[
         value: "graphite",
         label: "Graphite Syntax",
     },
+    OptionItem {
+        value: "flamingo",
+        label: "Flamingo Syntax",
+    },
+    OptionItem {
+        value: "kingfisher",
+        label: "Kingfisher Syntax",
+    },
+    OptionItem {
+        value: "toucan",
+        label: "Toucan Syntax",
+    },
+    OptionItem {
+        value: "peacock",
+        label: "Peacock Syntax",
+    },
+    OptionItem {
+        value: "cockatiel",
+        label: "Cockatiel Syntax",
+    },
 ];
 
 const SYNC_OPTIONS: &[OptionItem] = &[
@@ -235,6 +275,10 @@ const CURATED_LIGHT_OPTIONS: &[OptionItem] = &[
     OptionItem {
         value: "arctic",
         label: "Arctic",
+    },
+    OptionItem {
+        value: "cockatiel",
+        label: "Cockatiel",
     },
 ];
 
@@ -262,6 +306,22 @@ const CURATED_DARK_OPTIONS: &[OptionItem] = &[
     OptionItem {
         value: "graphite",
         label: "Graphite",
+    },
+    OptionItem {
+        value: "flamingo",
+        label: "Flamingo",
+    },
+    OptionItem {
+        value: "kingfisher",
+        label: "Kingfisher",
+    },
+    OptionItem {
+        value: "toucan",
+        label: "Toucan",
+    },
+    OptionItem {
+        value: "peacock",
+        label: "Peacock",
     },
 ];
 
@@ -614,7 +674,7 @@ pub const SETTINGS_REGISTRY: &[SettingMeta] = &[
         label: "Color theme",
         description: "Overall interface surfaces, editor canvas, and contrast palette.",
         kind: ControlKind::Theme,
-        aliases: "theme dark light color palette appearance obsidian arctic ember aurora",
+        aliases: "theme dark light color palette appearance obsidian arctic ember aurora pink flamingo kingfisher toucan peacock cockatiel colorful",
         unit: "",
         min: None,
         max: None,
@@ -1744,6 +1804,9 @@ pub struct SettingsState {
     pub github_client_secret: String,
     pub github_app_slug: String,
     pub github_app_origin: String,
+    pub github_sync_gist_id: String,
+    pub github_sync_at: i64,
+    pub github_friends: String,
     pub last_project: String,
     pub skipped_update: String,
     pub last_update_check: i64,
@@ -1826,6 +1889,9 @@ impl Default for SettingsState {
             github_client_secret: String::new(),
             github_app_slug: String::new(),
             github_app_origin: String::new(),
+            github_sync_gist_id: String::new(),
+            github_sync_at: 0,
+            github_friends: String::new(),
             last_project: String::new(),
             skipped_update: String::new(),
             last_update_check: 0,
@@ -2247,6 +2313,12 @@ impl SettingsState {
         st.github_client_secret = read_str_recover(obj, "githubClientSecret", "");
         st.github_app_slug = read_str_recover(obj, "githubAppSlug", "");
         st.github_app_origin = read_str_recover(obj, "githubAppOrigin", "");
+        st.github_sync_gist_id = read_str_recover(obj, "githubSyncGistId", "")
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect();
+        st.github_sync_at = obj.get("githubSyncAt").and_then(JsonValue::as_i64).unwrap_or(0);
+        st.github_friends = read_str_recover(obj, "githubFriends", "");
         st.last_project = read_str_recover(obj, "lastProject", "");
         st.skipped_update = read_str_recover(obj, "skippedUpdate", "");
         st.last_update_check = obj
@@ -2499,6 +2571,18 @@ impl SettingsState {
         map.insert(
             "githubAppOrigin".to_owned(),
             JsonValue::Str(self.github_app_origin.clone()),
+        );
+        map.insert(
+            "githubSyncGistId".to_owned(),
+            JsonValue::Str(self.github_sync_gist_id.clone()),
+        );
+        map.insert(
+            "githubSyncAt".to_owned(),
+            JsonValue::Num(self.github_sync_at as f64),
+        );
+        map.insert(
+            "githubFriends".to_owned(),
+            JsonValue::Str(self.github_friends.clone()),
         );
         map.insert(
             "lastProject".to_owned(),
@@ -2947,6 +3031,21 @@ mod tests {
         assert_eq!(st.github_token, "tok_123");
         assert_eq!(st.github_login, "octocat");
         assert_eq!(st.last_project, "demo");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn keeps_github_account_sync_fields_across_save_and_load() {
+        let path = temp_settings_path("github-account-501");
+        let mut st = load_settings(&path).unwrap().state;
+        st.github_sync_gist_id = "abc123".to_owned();
+        st.github_sync_at = 1_700_000_000_000;
+        st.github_friends = "octocat,hubot".to_owned();
+        save_settings(&path, &st).unwrap();
+        let loaded = load_settings(&path).unwrap().state;
+        assert_eq!(loaded.github_sync_gist_id, "abc123");
+        assert_eq!(loaded.github_sync_at, 1_700_000_000_000);
+        assert_eq!(loaded.github_friends, "octocat,hubot");
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 

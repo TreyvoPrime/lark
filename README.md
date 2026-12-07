@@ -1,8 +1,19 @@
-# Lark 5.0.0
+# Lark 5.0.1
 
 **A lightweight, local-first Java IDE powered by a hybrid Java + Rust native architecture.**
 
 Lark is a free, open-source Java development environment designed to be fast, approachable, and distraction-free—with integrated debugging, Quick Fix code intelligence, Chromatic Studio theming, drag-and-drop Lark Blocks, real-time Lark Share collaboration, optional cross-device Lark Account synchronization, and a dedicated Rust Tao + Wry native desktop shell.
+
+## What's New in 5.0.1
+
+- **Pull** next to Push: fast-forward only, with clear messages for diverged branches, uncommitted changes, offline and expired sign-in. Powered by the new Rust `lark-git` helper.
+- **Changed files** panel with Modified/New/Deleted/Renamed labels, inline or side-by-side diffs, per-file staging and commits.
+- **Switch branch** dropdown with local and GitHub branches and a **New branch** button.
+- Five new colourful themes: **Flamingo**, **Kingfisher**, **Toucan**, **Peacock** and **Cockatiel**.
+- **Lark Account = Sign in with GitHub**, with settings backup to a secret `lark-settings.json` gist (themes and editor preferences only) and friends by GitHub username.
+- Fixed: Home › Clone Repository… now works every time, and Lark finds Edge, Chrome, Brave, Chromium or Vivaldi in many more places before falling back to a browser tab.
+
+See [RELEASE_NOTES_5.0.1.md](RELEASE_NOTES_5.0.1.md).
 
 ## What's New in 5.0.0
 

@@ -132,7 +132,7 @@
     if (!container) return;
     container.replaceChildren();
 
-    const version = (ctx.settings && ctx.settings.version) || "5.0.0";
+    const version = (ctx.settings && ctx.settings.version) || "5.0.1";
     const projects = Array.isArray(ctx.projects) ? ctx.projects : [];
     const hidden = new Set(readJsonArray(HIDDEN_KEY));
     const pins = new Set(readJsonArray(PINS_KEY));
@@ -177,7 +177,8 @@
     if (accSt && accSt.signedIn && accSt.profile) {
       const chip = el("button", "home-account-chip");
       chip.type = "button";
-      if (root.LarkBirds) chip.appendChild(root.LarkBirds.make(accSt.profile.birdAvatar || "classic", 18));
+      if (accSt.mode === "github" && root.LarkAccount.avatarNode) chip.appendChild(root.LarkAccount.avatarNode(accSt, 18));
+      else if (root.LarkBirds) chip.appendChild(root.LarkBirds.make(accSt.profile.birdAvatar || "classic", 18));
       chip.appendChild(el("span", null, `${accSt.profile.displayName || accSt.profile.username} · ${accSt.syncStatusLabel || "Synced"}`));
       chip.onclick = () => ctx.openAccountSettings && ctx.openAccountSettings();
       headerRight.appendChild(chip);
@@ -253,7 +254,7 @@
     newsHead.appendChild(changelogBtn);
     newsSec.appendChild(newsHead);
 
-    const newsSummary = el("p", "home-news-summary", "Unified Design System 2.0 menus, scalable two-pane Blocks Library, and native desktop integration.");
+    const newsSummary = el("p", "home-news-summary", "Pull from GitHub, a Changed files panel, branch switching, five colourful themes, and Sign in with GitHub as your Lark Account.");
     newsSec.appendChild(newsSummary);
     leftCol.appendChild(newsSec);
 

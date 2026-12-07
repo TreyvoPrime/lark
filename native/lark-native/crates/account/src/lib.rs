@@ -10,7 +10,7 @@ pub mod sync_schema;
 
 pub use credentials::{CredentialStore, MemoryCredentialStore, OsCredentialStore};
 pub use manager::AccountManager;
-pub use sync_schema::{extract_portable_payload, validate_remote_payload, SyncStrategy};
+pub use sync_schema::{extract_portable_payload, gist_apply, gist_payload, validate_remote_payload, SyncStrategy};
 
 #[cfg(test)]
 mod tests {

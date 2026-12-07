@@ -31,6 +31,8 @@ fi
   cp "target/$target/release/lark-executable-launcher.exe" ../bin/Lark.exe
   cargo build --locked --release --target "$target" --manifest-path ../../../native/lark-native/Cargo.toml
   cp "../../../native/lark-native/target/$target/release/lark-native.exe" ../bin/lark-native.exe
+  cargo build --locked --release --target "$target" --manifest-path ../../../native/lark-git/Cargo.toml
+  cp "../../../native/lark-git/target/$target/release/lark-git.exe" ../bin/lark-git.exe
 )
 (
   cd packaging/bluetooth
@@ -60,6 +62,7 @@ stage_executable() {
   cp dist/lark.jar "$stage/app/lark.jar"
   cp packaging/lark-bluetooth.exe "$stage/app/lark-bluetooth.exe"
   cp packaging/executable/bin/lark-native.exe "$stage/app/lark-native.exe"
+  cp packaging/executable/bin/lark-git.exe "$stage/app/lark-git.exe"
   cp packaging/executable/README.txt "$stage/README.txt"
   printf 'executable\n' > "$stage/app/executable.marker"
   printf '%s\n' "$github_latest/update.json" > "$stage/app/update-feed.url"

@@ -51,8 +51,8 @@ public final class AppWindow {
                         System.err.flush();
                         return;
                     }
-                    System.out.println("Lark app window still unavailable; opening the default browser.");
-                    openDefaultBrowser(url);
+                    System.out.println("Lark app window still unavailable.");
+                    noAppBrowser(url);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -71,7 +71,7 @@ public final class AppWindow {
         return false;
     }
 
-    private static void openDefaultBrowser(String url) {
+    static void openDefaultBrowser(String url) {
         try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 Desktop.getDesktop().browse(URI.create(url));
@@ -101,50 +101,45 @@ public final class AppWindow {
                 }
             }
         }
-        if (os.contains("win")) {
-            String local = System.getenv("LOCALAPPDATA");
-            String program = System.getenv("ProgramFiles");
-            String program86 = System.getenv("ProgramFiles(x86)");
-            if (launchApp(url, profile, local, "Microsoft", "Edge", "Application", "msedge.exe")) return;
-            if (launchApp(url, profile, program, "Microsoft", "Edge", "Application", "msedge.exe")) return;
-            if (launchApp(url, profile, local, "Google", "Chrome", "Application", "chrome.exe")) return;
-            if (launchApp(url, profile, program, "Google", "Chrome", "Application", "chrome.exe")) return;
-            if (launchApp(url, profile, program86, "Google", "Chrome", "Application", "chrome.exe")) return;
-            try {
-                new ProcessBuilder("cmd", "/c", "start", "", url).start();
-                return;
-            } catch (IOException ignored) {
-                // Fall through.
-            }
-        } else if (os.contains("mac")) {
-            // Use -a (not -n) so Chrome/Edge reuse the existing process instead of spawning
-            // another app instance that shows up as a second taskbar/Dock entry.
-            if (macApp("Google Chrome", url, profile)) return;
-            if (macApp("Microsoft Edge", url, profile)) return;
-            if (macApp("Chromium", url, profile)) return;
-        } else {
-            String[] browsers = {
-                    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
-                    "microsoft-edge", "microsoft-edge-stable"
-            };
-            for (String bin : browsers) {
-                if (onPath(bin) && start(bin, chromeArgs(url, true, profile))) return;
-            }
-        }
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI.create(url));
+        for (BrowserFinder.Candidate c : BrowserFinder.detect()) {
+            if (c.macApp() != null) {
+                if (macApp(c.macApp(), url, profile)) return;
+            } else if (start(c.binary().toString(), chromeArgs(url, !os.contains("win") && !os.contains("mac"), profile))) {
                 return;
             }
-        } catch (Exception ignored) {
-            // Fall through to a platform opener.
         }
+        // No app-mode browser. Never silently open a tab: explain, and only open the default
+        // browser if the user chooses it (or opted in with LARK_ALLOW_BROWSER=1).
+        noAppBrowser(url);
+    }
+
+    /** Explicit opt-in to plain browser mode (dev/headless setups). */
+    static boolean browserOptIn() {
+        return "1".equals(System.getenv("LARK_ALLOW_BROWSER")) || Boolean.getBoolean("lark.allowBrowser");
+    }
+
+    private static volatile boolean explained;
+
+    static void noAppBrowser(String url) {
+        String os = System.getProperty("os.name", "");
+        String message = BrowserFinder.noBrowserMessage(os, url);
+        System.out.println(message);
+        System.out.flush();
+        if (browserOptIn()) {
+            System.out.println("LARK_ALLOW_BROWSER=1 is set; opening your default browser.");
+            openDefaultBrowser(url);
+            return;
+        }
+        if (explained) return;
+        explained = true;
+        if (java.awt.GraphicsEnvironment.isHeadless()) return;
         try {
-            if (os.contains("mac")) new ProcessBuilder("open", url).start();
-            else if (os.contains("win")) new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
-            else new ProcessBuilder("xdg-open", url).start();
-        } catch (IOException e) {
-            System.out.println("Open this address in a browser: " + url);
+            Object[] options = {"Open in my browser anyway", "Close"};
+            int choice = javax.swing.JOptionPane.showOptionDialog(null, message, "Lark needs an app-window browser",
+                    javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.WARNING_MESSAGE, null, options, options[1]);
+            if (choice == 0) openDefaultBrowser(url);
+        } catch (Throwable ignored) {
+            // No display: the console message above is the explanation.
         }
     }
 

@@ -280,6 +280,7 @@
     <footer id="status">
       <button type="button" id="console-toggle" class="status-pill-btn" title="Toggle bottom panel (Ctrl+J)" aria-expanded="true">Terminal / Panel</button>
       <span id="status-path">Lark</span>
+      <button type="button" id="status-branch" class="status-pill-btn" hidden title="Current Git branch. Click to see Changed files or Switch branch." aria-label="Current Git branch. Open Changed files and Switch branch"></button>
       <span id="status-save"></span>
       <button type="button" id="status-problems-btn" class="status-pill-btn" title="Open Problems tab"><span id="status-check" title="Live compile check"></span></button>
       <span id="status-sig"></span>
@@ -724,11 +725,41 @@
       <button type="button" id="drawer-close" class="drawer-x" aria-label="Close">×</button>
     </div>
     <div class="drawer-body">
+      <section id="git-local" class="git-local" aria-label="Local Git">
+        <div class="git-branch-bar">
+          <span class="git-branch-label">Branch</span>
+          <strong id="git-branch-current" class="git-branch-chip" title="The branch this project is on right now">—</strong>
+          <label class="visually-hidden" for="git-branch-select">Switch branch</label>
+          <select id="git-branch-select" class="git-branch-select" title="Switch branch: pick a local or GitHub branch to work on" aria-label="Switch branch"></select>
+          <button type="button" id="git-branch-new" class="gh-btn quiet" title="Create a new branch from where you are now and switch to it" aria-label="New branch">New branch</button>
+        </div>
+        <div class="git-changes-head">
+          <h3 id="git-changes-title">Changed files</h3>
+          <button type="button" id="git-changes-refresh" class="gh-btn quiet" title="Check the project for changed files again" aria-label="Refresh changed files">Refresh</button>
+        </div>
+        <ul id="git-changes-list" class="git-changes-list" aria-labelledby="git-changes-title"></ul>
+        <p id="git-changes-empty" class="git-empty" hidden>No changes since your last commit.</p>
+        <div class="git-commit">
+          <label class="gh-field">Commit message
+            <input id="git-commit-message" type="text" placeholder="Describe what you changed" spellcheck="true" autocomplete="off" title="A short note saying what this commit changes">
+          </label>
+          <button type="button" id="git-commit" class="gh-btn" title="Save the staged files as a commit on this branch (it stays on this computer until you push)">Commit staged files</button>
+        </div>
+        <p id="git-result" class="git-result" role="status" aria-live="polite"></p>
+      </section>
       <section id="gh-signed-out">
         <p class="gh-lead">Sign in with your GitHub account to browse repositories, clone projects, and push updates.</p>
         <div class="gh-connect">
           <button type="button" id="gh-oauth" class="gh-btn primary">Sign in with GitHub</button>
-          <p class="gh-hint">Opens GitHub in your browser to authorize Lark — no manual token setup required.</p>
+          <p class="gh-hint">Opens GitHub in your browser to authorize Lark — no manual token setup required. This is also your Lark Account.</p>
+          <details class="gh-hint gh-permissions">
+            <summary>What Lark asks GitHub for</summary>
+            <ul>
+              <li><strong>Repository contents</strong>: to clone, pull and push the repositories you pick.</li>
+              <li><strong>Gists</strong>: to keep one secret gist called <code>lark-settings.json</code> with your themes and editor preferences, so they follow you to other computers. Secret gists are unlisted, not private, so Lark never puts tokens, passwords, keys or Share secrets in it.</li>
+            </ul>
+            <p>Lark never sees your GitHub password. If you skip the gist permission, everything else still works and settings sync stays off.</p>
+          </details>
           <p id="gh-wait" class="gh-wait"></p>
         </div>
       </section>
@@ -756,7 +787,8 @@
             <input id="gh-message" type="text" value="Update from Lark" spellcheck="false">
           </label>
           <div class="gh-push-actions">
-            <button type="button" id="gh-push" class="gh-btn primary">Push</button>
+            <button type="button" id="gh-push" class="gh-btn primary" title="Publish this project's files to the selected GitHub repository">Push</button>
+            <button type="button" id="gh-pull" class="gh-btn primary" title="Bring new commits from GitHub into this project (fast-forward only; never overwrites your uncommitted work)" aria-label="Pull from GitHub">Pull</button>
             <button type="button" id="gh-cancel-push" class="gh-btn" hidden>Cancel push</button>
             <button type="button" id="gh-new-repo" class="gh-btn">New repository</button>
           </div>
@@ -785,6 +817,20 @@
     <button type="button" data-tab-act="split" role="menuitem">Open in split</button>
   </div>
 
+  <div id="git-diff" class="git-diff" hidden role="dialog" aria-modal="true" aria-labelledby="git-diff-title">
+    <div class="git-diff-card">
+      <div class="git-diff-head">
+        <strong id="git-diff-title">Changes</strong>
+        <span id="git-diff-stats" class="git-diff-stats"></span>
+        <div class="git-diff-tools">
+          <button type="button" id="git-diff-mode" class="gh-btn quiet" aria-pressed="false" title="Switch between one column (inline) and two columns (side by side)">Side by side</button>
+          <button type="button" id="git-diff-full" class="gh-btn quiet" hidden title="This diff is long, so only the start is shown. Load all of it.">Show full diff</button>
+          <button type="button" id="git-diff-close" class="gh-btn quiet" title="Close the diff (Esc)" aria-label="Close diff">Close</button>
+        </div>
+      </div>
+      <div id="git-diff-body" class="git-diff-body" tabindex="0" aria-label="Diff lines"></div>
+    </div>
+  </div>
   <div id="modal" hidden>
     <form id="modal-form">
       <h2 id="modal-title"></h2>

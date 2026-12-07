@@ -1,0 +1,22 @@
+[package]
+name = "lark-git"
+version = "5.0.1"
+edition = "2021"
+publish = false
+description = "Lark's Git helper: safe fast-forward pull over a JSON-lines stdio protocol"
+
+[[bin]]
+name = "lark-git"
+path = "src/main.rs"
+
+[lib]
+name = "lark_git"
+path = "src/lib.rs"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1

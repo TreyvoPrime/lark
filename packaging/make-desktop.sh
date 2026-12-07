@@ -32,6 +32,8 @@ fi
   cp "target/$target/release/lark-desktop-shell.exe" ../../packaging/desktop/bin/LarkDesktop.exe
   cargo build --release --target "$target" --manifest-path ../lark-native/Cargo.toml
   cp "../lark-native/target/$target/release/lark-native.exe" ../../packaging/desktop/bin/lark-native.exe
+  cargo build --release --target "$target" --manifest-path ../lark-git/Cargo.toml
+  cp "../lark-git/target/$target/release/lark-git.exe" ../../packaging/desktop/bin/lark-git.exe
 )
 cp packaging/desktop/bin/LarkDesktop.exe "packaging/desktop/bin/Lark Desktop.exe"
 (
@@ -86,6 +88,7 @@ stage_desktop() {
   cp dist/lark.jar "$stage/app/lark.jar"
   cp packaging/lark-bluetooth.exe "$stage/app/lark-bluetooth.exe"
   cp packaging/desktop/bin/lark-native.exe "$stage/app/lark-native.exe"
+  cp packaging/desktop/bin/lark-git.exe "$stage/app/lark-git.exe"
   cp packaging/desktop/README-DESKTOP.txt "$stage/README.txt"
   cp packaging/desktop/start-lark-desktop.sh "$stage/start-lark-desktop.sh"
   cp packaging/desktop/start-lark-desktop.sh "$stage/Launch Lark Desktop.command"
@@ -165,6 +168,14 @@ pack_unix() {
     cp "$native" "$stage/app/lark-native"; chmod 755 "$stage/app/lark-native"
   elif [ "${LARK_REQUIRE_NATIVE:-0}" = 1 ]; then
     echo "Missing native helper for $os/$arch" >&2; exit 1
+  fi
+  case "$os" in linux) gitbin=${LARK_GIT_LINUX:-packaging/desktop/bin/lark-git-linux} ;; mac) gitbin=${LARK_GIT_MAC:-packaging/desktop/bin/lark-git-mac} ;; esac
+  if [ -f "$gitbin" ]; then
+    cp "$gitbin" "$stage/app/lark-git"; chmod 755 "$stage/app/lark-git"
+  elif [ "${LARK_REQUIRE_NATIVE:-0}" = 1 ]; then
+    echo "Missing lark-git helper for $os/$arch (build native/lark-git on that OS or set LARK_GIT_${os})" >&2; exit 1
+  else
+    echo "Note: no lark-git for $os; that zip's Git panel will explain the helper is missing." >&2
   fi
   cp packaging/desktop/README-DESKTOP.txt "$stage/README.txt"
   cp packaging/desktop/start-lark-desktop.sh "$stage/start-lark-desktop.sh"
