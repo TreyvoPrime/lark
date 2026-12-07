@@ -574,6 +574,24 @@ mod win32 {
     }
 }
 
+fn apply_pending_files(root: &Path) {
+    for rel in [
+        "app/lark.jar",
+        "app/lark-native.exe",
+        "app/lark-desktop-shell.exe",
+    ] {
+        let target = root.join(rel);
+        let pending = root.join(format!("{rel}.pending"));
+        if pending.is_file() {
+            let _ = fs::rename(&pending, &target).or_else(|_| {
+                fs::copy(&pending, &target).map(|_| {
+                    let _ = fs::remove_file(&pending);
+                })
+            });
+        }
+    }
+}
+
 fn load_app_icon(root: &Path) -> Option<Icon> {
     let rgba_path = root.join("app").join("lark-icon.rgba");
     if let Ok(bytes) = fs::read(rgba_path) {
@@ -594,6 +612,7 @@ fn main() {
     }
 
     let root = find_install_root();
+    apply_pending_files(&root);
     let log_path = local_data_dir().join("logs").join("desktop-boot.log");
     let win_state = load_window_state();
 

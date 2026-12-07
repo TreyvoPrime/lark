@@ -473,16 +473,26 @@ public final class Updates {
     }
 
     private static Json.Obj restartNativeExe(Path exe, Path dir, String message) throws IOException {
-        ProcessBuilder pb = new ProcessBuilder(exe.toAbsolutePath().toString())
-                .directory(dir.toFile());
-        pb.environment().put("LARK_REPLACE", "1");
-        Integer port = Instance.readPort();
-        if (port != null) pb.environment().put("LARK_PORT", Integer.toString(port));
-        pb.start();
+        Path pendingExe = exe.resolveSibling(exe.getFileName().toString() + ".pending");
+        if (Files.isRegularFile(pendingExe)) {
+            String exePath = exe.toAbsolutePath().toString();
+            String pendingPath = pendingExe.toAbsolutePath().toString();
+            String cmd = "ping 127.0.0.1 -n 2 >nul & move /y \"" + pendingPath + "\" \"" + exePath + "\" >nul 2>&1 & start \"\" \"" + exePath + "\"";
+            new ProcessBuilder("cmd.exe", "/c", cmd)
+                    .directory(dir.toFile())
+                    .start();
+        } else {
+            ProcessBuilder pb = new ProcessBuilder(exe.toAbsolutePath().toString())
+                    .directory(dir.toFile());
+            pb.environment().put("LARK_REPLACE", "1");
+            Integer port = Instance.readPort();
+            if (port != null) pb.environment().put("LARK_PORT", Integer.toString(port));
+            pb.start();
+        }
         Instance.releaseQuietly();
         Thread stopper = new Thread(() -> {
             try {
-                Thread.sleep(700);
+                Thread.sleep(400);
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
