@@ -275,6 +275,9 @@
     conflict: "#BC4C00"
   };
 
+  /** Themes added in 5.0.1; their text colours are tuned to WCAG AA (4.5:1). */
+  const NEW_501_THEMES = new Set(["flamingo", "kingfisher", "toucan", "peacock", "cockatiel"]);
+
   const THEMES = {
     "lark-dark": {
       schemaVersion: 1,
@@ -905,7 +908,7 @@
           railBg: "#1D141B",
           fgPrimary: "#F6E6EF",
           fgSecondary: "#C9A9BB",
-          fgMuted: "#94728A",
+          fgMuted: "#B498AA",
           border: "#3A2533",
           borderSubtle: "#2B1C26",
           accent: "#FF6FAE",
@@ -931,7 +934,7 @@
           editorBg: "#251923",
           editorFg: "#F3E3EC",
           gutterBg: "#251923",
-          gutterFg: "#7E6074",
+          gutterFg: "#96818F",
           gutterActiveFg: "#D7B6C9",
           caret: "#FF7BB5",
           lineHighlight: "#2E1F2B",
@@ -963,7 +966,7 @@
           localVar: "#EADCE5",
           string: "#B6E38C",
           number: "#FFB36B",
-          comment: "#A08095",
+          comment: "#A28397",
           docComment: "#AC8CA1",
           bracket1: "#FFC58A",
           bracket2: "#FF7EB9",
@@ -980,7 +983,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#1D141B", fg: "#F3E3EC", cursor: "#FF7BB5", magenta: "#FF7EB9", brightMagenta: "#FF9FCB" }),
-        git: DARK_GIT
+        git: Object.assign({}, DARK_GIT, { ignored: "#89919D" })
       }
     },
 
@@ -999,10 +1002,10 @@
           railBg: "#0F192A",
           fgPrimary: "#E4EEFB",
           fgSecondary: "#9DB3D1",
-          fgMuted: "#6A82A3",
+          fgMuted: "#97A7BE",
           border: "#1F3150",
           borderSubtle: "#17253D",
-          accent: "#3FA9FF",
+          accent: "#43ABFF",
           accentHover: "#63BAFF",
           accentInk: "#04162B"
         },
@@ -1025,7 +1028,7 @@
           editorBg: "#132036",
           editorFg: "#E0EBF9",
           gutterBg: "#132036",
-          gutterFg: "#53698A",
+          gutterFg: "#778AA2",
           gutterActiveFg: "#A9C0E0",
           caret: "#FF9A3C",
           lineHighlight: "#18283F",
@@ -1057,7 +1060,7 @@
           localVar: "#DCE7F6",
           string: "#9EE07A",
           number: "#FFB870",
-          comment: "#7488A8",
+          comment: "#8090B0",
           docComment: "#8698B6",
           bracket1: "#FFD36B",
           bracket2: "#FF9A3C",
@@ -1074,7 +1077,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#0F192A", fg: "#E0EBF9", cursor: "#FF9A3C", blue: "#3FA9FF", brightBlue: "#7CC4FF" }),
-        git: DARK_GIT
+        git: Object.assign({}, DARK_GIT, { ignored: "#8B939F" })
       }
     },
 
@@ -1093,7 +1096,7 @@
           railBg: "#121A15",
           fgPrimary: "#EAF3E6",
           fgSecondary: "#A7BCA6",
-          fgMuted: "#728A72",
+          fgMuted: "#9AAC9A",
           border: "#23362A",
           borderSubtle: "#1A291F",
           accent: "#FFA63D",
@@ -1119,7 +1122,7 @@
           editorBg: "#16221B",
           editorFg: "#E5EFE1",
           gutterBg: "#16221B",
-          gutterFg: "#5C735F",
+          gutterFg: "#7A8D7D",
           gutterActiveFg: "#B0C6AC",
           caret: "#FFB240",
           lineHighlight: "#1B2A21",
@@ -1151,7 +1154,7 @@
           localVar: "#DFEADB",
           string: "#C5EB6B",
           number: "#FFBE6E",
-          comment: "#7C947B",
+          comment: "#7F967E",
           docComment: "#8DA48B",
           bracket1: "#F5E26B",
           bracket2: "#FFA63D",
@@ -1168,7 +1171,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#121A15", fg: "#E5EFE1", cursor: "#FFB240", yellow: "#F5E26B", green: "#C5EB6B" }),
-        git: DARK_GIT
+        git: Object.assign({}, DARK_GIT, { ignored: "#8B939F" })
       }
     },
 
@@ -1187,7 +1190,7 @@
           railBg: "#101B1D",
           fgPrimary: "#E3F3F1",
           fgSecondary: "#9DBDBA",
-          fgMuted: "#698B88",
+          fgMuted: "#96AFAC",
           border: "#1F3A3D",
           borderSubtle: "#172C2E",
           accent: "#2FD3BE",
@@ -1213,7 +1216,7 @@
           editorBg: "#132326",
           editorFg: "#DFF0EE",
           gutterBg: "#132326",
-          gutterFg: "#527275",
+          gutterFg: "#738E90",
           gutterActiveFg: "#A6C8C5",
           caret: "#F2C14E",
           lineHighlight: "#182B2E",
@@ -1245,7 +1248,7 @@
           localVar: "#D9ECEA",
           string: "#8EE3A0",
           number: "#FFB774",
-          comment: "#6F9290",
+          comment: "#789896",
           docComment: "#81A3A0",
           bracket1: "#F2C14E",
           bracket2: "#B794FF",
@@ -1262,7 +1265,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#101B1D", fg: "#DFF0EE", cursor: "#F2C14E", cyan: "#3FE0C5", magenta: "#B794FF" }),
-        git: DARK_GIT
+        git: Object.assign({}, DARK_GIT, { ignored: "#8B939F" })
       }
     },
 
@@ -1281,10 +1284,10 @@
           railBg: "#F3E8CF",
           fgPrimary: "#2B2317",
           fgSecondary: "#5C4E37",
-          fgMuted: "#7A6A50",
+          fgMuted: "#726249",
           border: "#E2D3B2",
           borderSubtle: "#ECE0C5",
-          accent: "#C2410C",
+          accent: "#B23D0C",
           accentHover: "#A8370A",
           accentInk: "#FFFFFF"
         },
@@ -1307,7 +1310,7 @@
           editorBg: "#FFFCF5",
           editorFg: "#2A2216",
           gutterBg: "#FFFCF5",
-          gutterFg: "#A08E6E",
+          gutterFg: "#7F7258",
           gutterActiveFg: "#4A3D28",
           caret: "#D9480F",
           lineHighlight: "#FBF3E2",
@@ -1356,7 +1359,10 @@
         },
         diagnostics: LIGHT_DIAGNOSTICS,
         terminal: Object.assign({}, LIGHT_TERMINAL, { bg: "#FFF9EC", fg: "#2A2216", cursor: "#D9480F" }),
-        git: LIGHT_GIT
+        git: Object.assign({}, LIGHT_GIT, {
+          added: "#196E2F", deleted: "#B71C28", untracked: "#0E6A5F",
+          ignored: "#5B6167", renamed: "#7045BF", conflict: "#A04300"
+        })
       }
     }
 
@@ -1582,6 +1588,8 @@
       "--fg-muted": a.fgMuted,
       "--muted": a.fgSecondary,
       "--faint": a.fgMuted,
+      // 5.0.1: the five new themes keep placeholders at full strength so they meet WCAG AA.
+      "--placeholder-opacity": NEW_501_THEMES.has(resolved.id) ? "1" : ".7",
       "--select": e.selectionBg,
       "--green": g.added,
       "--red": d.errorFg,

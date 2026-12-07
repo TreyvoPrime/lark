@@ -133,12 +133,12 @@
     return data;
   }
 
-  function toast(message) {
+  function toast(message, ms) {
     const el = document.createElement("div");
     el.className = "toast";
     el.textContent = message;
     $("toasts").appendChild(el);
-    setTimeout(() => el.remove(), 4200);
+    setTimeout(() => el.remove(), ms || 4200);
   }
 
   let themeDraft = null;
@@ -8006,6 +8006,9 @@
       });
       $("gh-result").textContent = "";
       toast("Cloned " + repo.fullName + " (" + data.files + " files)");
+      // 5.0.1: a real git clone has history, so Pull, Changed files and Switch branch work.
+      // Without Git installed Lark falls back to a plain download and says so.
+      if (data.git === false && data.note) window.setTimeout(() => toast(data.note, 12000), 600);
       closeDrawer();
       await refreshProjects(data.id);
     } catch (err) {

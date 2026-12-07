@@ -22,13 +22,23 @@ import java.util.concurrent.TimeUnit;
 final class LarkGit {
     private LarkGit() {}
 
-    static final Set<String> OPS = Set.of("pull", "changes", "diff", "stage", "unstage", "commit", "branches", "switch");
+    static final Set<String> OPS = Set.of("pull", "clone", "changes", "diff", "stage", "unstage", "commit", "branches", "switch");
     /** Operations that change the working tree or history. */
     static final Set<String> WRITES = Set.of("pull", "stage", "unstage", "commit", "switch");
 
     static String binaryName() {
-        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
-        return windows ? "lark-git.exe" : "lark-git";
+        return binaryNames()[0];
+    }
+
+    /**
+     * Helper file names to look for, most specific first. The shared update zip carries the
+     * Linux/Mac helpers as app/lark-git-linux / app/lark-git-mac next to the Windows app/lark-git.exe.
+     */
+    static String[] binaryNames() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) return new String[]{"lark-git.exe"};
+        if (os.contains("mac") || os.contains("darwin")) return new String[]{"lark-git", "lark-git-mac"};
+        return new String[]{"lark-git", "lark-git-linux"};
     }
 
     static Path find() {
@@ -37,13 +47,16 @@ final class LarkGit {
             Path candidate = Path.of(override).toAbsolutePath().normalize();
             return Files.isRegularFile(candidate) ? candidate : null;
         }
-        String bin = binaryName();
+        String[] names = binaryNames();
         Path install = Updates.installDir();
         if (install != null) {
-            for (Path c : new Path[]{install.resolve("app").resolve(bin), install.resolve(bin)}) {
-                if (Files.isRegularFile(c)) return c;
+            for (String bin : names) {
+                for (Path c : new Path[]{install.resolve("app").resolve(bin), install.resolve(bin)}) {
+                    if (Files.isRegularFile(c)) return c;
+                }
             }
         }
+        String bin = names[0];
         Path cwd = Path.of("").toAbsolutePath().normalize();
         for (Path base : new Path[]{cwd, cwd.getParent()}) {
             if (base == null) continue;

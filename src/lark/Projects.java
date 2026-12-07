@@ -315,6 +315,29 @@ public final class Projects {
         return id;
     }
 
+    /** Folder name (project id) a clone with this display name would use. */
+    public String cloneId(String name) {
+        return slug(cleanName(name));
+    }
+
+    /** Register a folder that `git clone` just created inside the projects folder, keeping its .git. */
+    public synchronized String adoptClonedFolder(String name) {
+        String clean = cleanName(name);
+        String id = slug(clean);
+        Path dir = root().resolve(id);
+        if (!Files.isDirectory(dir)) throw new RequestFail(500, "The cloned folder is missing.");
+        if (!Files.isRegularFile(dir.resolve(".lark.json"))) {
+            try {
+                writeMeta(dir, new Meta(clean, ""));
+            } catch (IOException e) {
+                throw new RequestFail(500, "Couldn't save the project details for the clone.");
+            }
+        }
+        settings.lastProject = id;
+        settings.save();
+        return id;
+    }
+
     public String importZip(String name, InputStream in) {
         List<TextFile> files = new ArrayList<>();
         long total = 0;

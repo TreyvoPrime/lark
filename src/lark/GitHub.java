@@ -7,6 +7,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -503,8 +505,63 @@ public final class GitHub {
         return pull(projects, owner, repo, branch, "");
     }
 
-    /** Clone a repository into a new project. {@code name} overrides the folder name. */
+    static final String GIT_NEEDED_NOTE =
+            "Cloned without Git history because Git isn't installed (or Lark's Git helper is missing). "
+            + "Pull, Changed files and Switch branch need Git. Install Git from https://git-scm.com/downloads, then clone again into a new folder.";
+
+    /**
+     * 5.0.1: clone with a real {@code git clone} through lark-git so the project has a .git folder
+     * and Pull, Changed files and Switch branch work. Falls back to the GitHub API download (with a
+     * note) when Git or the helper is missing.
+     */
     public Json.Obj pull(Projects projects, String owner, String repo, String branch, String name) {
+        requireToken();
+        owner = checkName(owner, "owner");
+        repo = checkName(repo, "repository");
+        branch = checkBranch(branch);
+        String target = name == null || name.isBlank() ? repo : name.trim();
+        if (projects.nameTaken(target)) {
+            throw new RequestFail(409, "A folder with this name already exists. Open it or pick a new name.");
+        }
+        String fallbackNote = GIT_NEEDED_NOTE;
+        if (LarkGit.find() != null) {
+            Path dir = projects.root().resolve(projects.cloneId(target));
+            Json.Obj res;
+            try {
+                Files.createDirectories(projects.root());
+                res = LarkGit.call("clone", projects.root(), new Json.Obj()
+                        .put("url", "https://github.com/" + owner + "/" + repo + ".git")
+                        .put("branch", branch)
+                        .put("target", dir.toAbsolutePath().normalize().toString())
+                        .put("token", tokenForGit()), 600);
+            } catch (RequestFail helperFailed) {
+                if (helperFailed.status != 503) throw helperFailed;
+                res = null;
+            } catch (IOException io) {
+                res = null;
+            }
+            if (res != null) {
+                String code = res.str("code", "");
+                if (res.bool("ok") && Files.isDirectory(dir.resolve(".git"))) {
+                    String id = projects.adoptClonedFolder(target);
+                    return new Json.Obj().put("ok", true).put("id", id)
+                            .put("files", res.longVal("files")).put("git", true);
+                }
+                switch (code) {
+                    case "exists" -> throw new RequestFail(409, "A folder with this name already exists. Open it or pick a new name.");
+                    case "auth" -> throw new RequestFail(401, "GitHub didn't accept your sign-in for this repository. Click Sign in again, or check that you can see it.");
+                    case "no-remote-branch" -> throw new RequestFail(404, "Couldn't find " + owner + "/" + repo + " on branch " + branch + ".");
+                    case "git-missing", "git-too-old" -> fallbackNote = GIT_NEEDED_NOTE;
+                    case "bad-request" -> { if (!"Unknown request.".equals(res.str("message", ""))) throw new RequestFail(400, res.str("message", "Lark couldn't clone that repository.")); fallbackNote = GIT_NEEDED_NOTE; }
+                    default -> throw new RequestFail(502, res.str("message", "Git couldn't clone this repository."));
+                }
+            }
+        }
+        return pullViaApi(projects, owner, repo, branch, name).put("git", false).put("note", fallbackNote);
+    }
+
+    /** Old behaviour: download text files through the GitHub API (no .git folder). */
+    private Json.Obj pullViaApi(Projects projects, String owner, String repo, String branch, String name) {
         String token = requireToken();
         owner = checkName(owner, "owner");
         repo = checkName(repo, "repository");

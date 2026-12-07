@@ -42,6 +42,7 @@ pub mod code {
     pub const GIT_TOO_OLD: &str = "git-too-old";
     pub const BAD_REQUEST: &str = "bad-request";
     pub const ERROR: &str = "error";
+    pub const EXISTS: &str = "exists";
 }
 
 #[derive(Debug)]
@@ -665,6 +666,127 @@ fn bool_of(v: &Value, k: &str) -> bool {
     v.get(k).and_then(Value::as_bool).unwrap_or(false)
 }
 
+
+/// True for a plain https://github.com/<owner>/<repo>[.git] URL (no credentials, no query).
+pub fn is_github_clone_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://github.com/") else { return false };
+    if rest.contains('@') || rest.contains('?') || rest.contains('#') || rest.contains("..") {
+        return false;
+    }
+    let rest = rest.strip_suffix(".git").unwrap_or(rest);
+    let parts: Vec<&str> = rest.split('/').collect();
+    parts.len() == 2
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && p.len() <= 100
+                && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        })
+}
+
+fn is_test_local_remote(url: &str) -> bool {
+    std::env::var("LARK_GIT_TEST_LOCAL_REMOTES").as_deref() == Ok("1")
+        && (Path::new(url).is_absolute() || url.starts_with("file://"))
+}
+
+fn remove_partial(target: &Path) {
+    if target.is_dir() {
+        let _ = std::fs::remove_dir_all(target);
+    }
+}
+
+/// Clone `url` into `target` (which must not exist). The GitHub token travels only in the
+/// environment-scoped `http.https://github.com/.extraheader` config of the git child.
+pub fn clone_repo(parent: &Path, url: &str, branch: &str, target: &Path, token: Option<String>) -> Map<String, Value> {
+    let local_ok = is_test_local_remote(url);
+    if !is_github_clone_url(url) && !local_ok {
+        return out(code::BAD_REQUEST, false, "Lark only clones repositories from https://github.com/.");
+    }
+    if !target.is_absolute() {
+        return out(code::BAD_REQUEST, false, "The clone folder must be an absolute path.");
+    }
+    if target.exists() {
+        let mut m = out(code::EXISTS, false, "A folder with this name already exists. Open it or pick a new name.");
+        m.insert("exists".into(), json!(true));
+        return m;
+    }
+    if !branch.is_empty() && workspace::branch_name_problem(branch).is_some() {
+        return out(code::BAD_REQUEST, false, "That branch name isn't valid.");
+    }
+    let git = Git::new(parent, token);
+    if let Err(e) = inspect_repo_root_version(&git) {
+        return e;
+    }
+    let mut args: Vec<String> = vec!["clone".into(), "--no-recurse-submodules".into()];
+    if !branch.is_empty() {
+        args.push("--branch".into());
+        args.push(branch.into());
+    }
+    args.push("--".into());
+    args.push(url.into());
+    args.push(target.to_string_lossy().into_owned());
+    let o = match git.run(&args, is_github_https(url), NETWORK_TIMEOUT) {
+        Ok(o) => o,
+        Err(e) => {
+            remove_partial(target);
+            return fail_run(e);
+        }
+    };
+    if o.code != 0 {
+        remove_partial(target);
+        return match classify_fetch_error(&o.stderr) {
+            FetchProblem::MissingBranch => out(code::NO_REMOTE_BRANCH, false, "GitHub doesn't have that branch in this repository."),
+            FetchProblem::Auth => {
+                let mut m = out(code::AUTH, false, "GitHub didn't accept your sign-in for this repository. Sign in again, or check that you can see the repository.");
+                m.insert("signIn".into(), json!(true));
+                m
+            }
+            FetchProblem::Network => out(code::NETWORK, false, "Lark couldn't reach GitHub. Check your internet connection and try again."),
+            FetchProblem::Other => out(code::ERROR, false, format!("Git couldn't clone this repository: {}", first_line(&o.stderr))),
+        };
+    }
+    let files = count_files(target);
+    let mut m = out("cloned", true, "Cloned.");
+    m.insert("files".into(), json!(files));
+    m.insert("git".into(), json!(true));
+    m
+}
+
+fn count_files(root: &Path) -> usize {
+    fn walk(dir: &Path, n: &mut usize) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.file_name().map(|f| f == ".git").unwrap_or(false) {
+                continue;
+            }
+            if p.is_dir() {
+                walk(&p, n);
+            } else {
+                *n += 1;
+            }
+        }
+    }
+    let mut n = 0;
+    walk(root, &mut n);
+    n
+}
+
+/// Git availability/version check without requiring a repository.
+fn inspect_repo_root_version(git: &Git) -> Result<(), Map<String, Value>> {
+    let ver = git.local(["version"]).map_err(fail_run)?;
+    match parse_git_version(&ver.stdout) {
+        Some((maj, min)) if (maj, min) >= (2, 31) => Ok(()),
+        _ => Err(out(
+            code::GIT_TOO_OLD,
+            false,
+            format!(
+                "Lark needs Git 2.31 or newer for its Git tools (found \"{}\"). Update Git from https://git-scm.com/downloads.",
+                ver.stdout.trim()
+            ),
+        )),
+    }
+}
+
 /// Handle one JSON request line and return one JSON response line (no trailing newline).
 pub fn handle_line(line: &str) -> String {
     let req: Value = match serde_json::from_str(line) {
@@ -681,6 +803,13 @@ pub fn handle_line(line: &str) -> String {
             m.insert("version".into(), json!(VERSION));
             m
         }
+        ("clone", Some(d)) => clone_repo(
+            &d,
+            str_of(&req, "url"),
+            str_of(&req, "branch"),
+            Path::new(str_of(&req, "target")),
+            token,
+        ),
         ("status", Some(d)) => status(&d),
         ("pull", Some(d)) => pull(&d, token),
         ("changes", Some(d)) => workspace::changes(&d),
@@ -778,5 +907,16 @@ mod tests {
     fn rejects_header_injection_tokens_before_running_git() {
         let r = pull(Path::new("."), Some("bad\ntoken".into()));
         assert_eq!(r["code"], "bad-request");
+    }
+
+    #[test]
+    fn clone_url_must_be_plain_github_https() {
+        assert!(is_github_clone_url("https://github.com/TreyvoPrime/lark.git"));
+        assert!(is_github_clone_url("https://github.com/TreyvoPrime/lark"));
+        for bad in ["http://github.com/a/b", "https://github.com.evil/a/b", "https://evil/github.com/a/b",
+                    "https://u:p@github.com/a/b", "https://github.com/a", "https://github.com/a/b/c",
+                    "https://github.com/a/../b", "git@github.com:a/b.git", "file:///tmp/x", "--upload-pack=x"] {
+            assert!(!is_github_clone_url(bad), "{bad}");
+        }
     }
 }

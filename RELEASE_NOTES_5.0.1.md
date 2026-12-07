@@ -17,6 +17,7 @@ A small follow-up to 5.0.0. Everything new is local-first, and none of it change
   - Lark won't switch with uncommitted changes, and warns about unsaved editors first.
   - Every button has a tooltip, keyboard access, a visible focus ring and AA contrast.
 - **Five colourful themes:** **Flamingo** (pink), **Kingfisher**, **Toucan**, **Peacock** and **Cockatiel** (light). All pass WCAG AA for text and code, and you can choose them anywhere themes are chosen.
+  - Faint and muted text, line numbers, comments, placeholder text, Cockatiel's accent links and the Git badges are tuned to at least 4.5:1, and an automated check in `test/theme-palettes.test.cjs` keeps them there.
 - **Lark Account is now your GitHub account.** The old email sign-up pointed at a server that doesn't exist, so it always failed.
   - **Sign in with GitHub** is now the Lark Account. Your name and picture come from GitHub, and everything still works offline with your local profile.
   - **Back up settings** and **Restore settings** keep your themes and editor preferences in one secret gist called `lark-settings.json`.
@@ -28,6 +29,9 @@ A small follow-up to 5.0.0. Everything new is local-first, and none of it change
 ## Fixed
 
 - **Home › Clone Repository… works every time.** It used to stop responding after your first clone, because the button pointed at a control that no longer existed. Repeated clones now work. If the folder name is taken you'll see "A folder with this name already exists. Open it or pick a new name", and you can open the existing project or pick a new name.
+- **Cloned projects are real Git repositories.** When Git is installed, Clone Repository now runs a real `git clone`, so the project has its Git history and Pull, Changed files and Switch branch work straight away. Before, Lark downloaded the files through the GitHub API without a `.git` folder, and those features said "not a Git repository".
+  - Your GitHub token goes to Git only in an environment-scoped header. It's never in the URL, the command line, `.git/config` or a log.
+  - If Git isn't installed, Lark still downloads the files the old way and tells you that Pull, Changed files and Switch branch need Git.
 - **Lark opens as its own window more often.** On Windows, Lark now finds Microsoft Edge in both Program Files folders, in your user folder, and through the Windows registry. It also finds Chrome, Brave, Chromium and Vivaldi, plus the usual macOS and Linux install locations. If none is installed, Lark tells you how to fix it instead of quietly opening a browser tab (you can still choose to open the tab).
 
 ## Under the hood
@@ -37,6 +41,7 @@ A small follow-up to 5.0.0. Everything new is local-first, and none of it change
   - The GitHub token goes to Git only in an environment-scoped header for `https://github.com/` remotes. It's never put in a URL, the command line, `.git/config` or a log.
 - Gist settings filtering lives in Rust (`lark-account`). Java has a fallback with the same allowlist, plus a last check that refuses to upload anything that looks like a credential.
 - The updater can now install `lark-git` alongside `lark-native`.
+  - The update feed sends `lark-desktop-update.zip` to every OS, so that zip now also carries the Linux Git helper as `app/lark-git-linux`, and the Mac one as `app/lark-git-mac` when it has been built. Linux and Mac installs use their own helper, and Windows ignores these files.
 
 ## Known issues
 

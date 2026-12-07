@@ -117,3 +117,68 @@ test("Validates custom declarative theme JSON, fills fallbacks, and blocks unsaf
   });
   assert.equal(Chromatic.validateCustomTheme(cssInject).ok, false);
 });
+
+// 5.0.1: the five new themes must meet WCAG AA (4.5:1) for text, including faint/muted text,
+// line numbers, comments, placeholders and Git badges (drawn on a 12% tint of their own colour).
+test("5.0.1 themes meet WCAG AA 4.5:1 for faint, muted, line numbers, comments, placeholders and Git badges", () => {
+  const NEW = ["flamingo", "kingfisher", "toucan", "peacock", "cockatiel"];
+  const AA = 4.5;
+  const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+  const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.replace("#", "").slice(i, i + 2), 16));
+  const mix = (base, over, t) =>
+    "#" + rgb(base).map((v, i) => Math.round(v + (rgb(over)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  const ratio = (a, b) => Chromatic.contrastRatio(a, b);
+
+  const polish = fs.readFileSync(path.join(root, "web", "css", "ide-polish.css"), "utf8");
+  const phRule = polish.match(/input::placeholder[^{]*\{([^}]*)\}/);
+  assert.ok(phRule, "placeholder rule exists");
+  assert.match(phRule[1], /opacity:\s*var\(--placeholder-opacity/, "placeholder opacity is theme-controlled");
+
+  for (const id of NEW) {
+    const resolved = Chromatic.resolveTheme({ theme: id });
+    const vars = Chromatic.themeToCssVars(resolved);
+    const t = resolved.tokens;
+    const A = t.application, W = t.workspace, E = t.editor;
+    const appBgs = Object.entries({ ...A, ...W, ...t.interaction })
+      .filter(([k, v]) => /Bg$/.test(k) && isHex(v));
+    const worst = (fg, bgs) => Math.min(...bgs.map(([, bg]) => ratio(fg, bg)));
+    const atLeast = (label, r) => assert.ok(r >= AA, `${id} ${label}: ${r.toFixed(2)} < ${AA}`);
+
+    // Faint / muted text on every app surface (incl. hover/active control rows, menus, modals).
+    atLeast("faint text (fgMuted)", worst(A.fgMuted, appBgs));
+    atLeast("muted text (fgSecondary)", worst(A.fgSecondary, appBgs));
+    assert.equal(vars["--faint"], A.fgMuted);
+
+    // Accent links / text (Cockatiel's orange accent).
+    atLeast("accent text/links", worst(A.accent, appBgs));
+
+    // Line numbers.
+    atLeast("line numbers (gutterFg)", Math.min(ratio(E.gutterFg, E.gutterBg), ratio(E.gutterFg, E.editorBg)));
+
+    // Comments (on the editor and on the current-line highlight).
+    for (const k of ["comment", "docComment"]) {
+      atLeast(`syntax.${k}`, Math.min(ratio(t.syntax[k], E.editorBg), ratio(t.syntax[k], E.lineHighlight)));
+    }
+
+    // Placeholder: --muted at the theme's placeholder opacity, over input surfaces.
+    const op = Number(vars["--placeholder-opacity"]);
+    assert.equal(op, 1, `${id} placeholder opacity`);
+    const phColor = vars["--muted"];
+    const inputBgs = [["controlBg", t.interaction.controlBg], ["panelBg", W.panelBg], ["modalBg", W.modalBg], ["windowBg", A.windowBg]].filter(([, v]) => isHex(v));
+    atLeast("placeholder text", Math.min(...inputBgs.map(([, bg]) => ratio(mix(bg, phColor, op), bg))));
+
+    // Git badges: colour on a 12% tint of itself over the Changes panel / sidebar / window.
+    const badgeSurfaces = [W.panelBg, W.sidebarBg, A.windowBg].filter(isHex);
+    for (const [k, c] of Object.entries(t.git)) {
+      if (!isHex(c)) continue;
+      atLeast(`git badge ${k}`, Math.min(...badgeSurfaces.map((s) => ratio(c, mix(s, c, 0.12)))));
+      atLeast(`git ${k} text`, Math.min(...badgeSurfaces.map((s) => ratio(c, s))));
+    }
+  }
+});
+
+test("Older themes keep their shared Git palette and 0.7 placeholder opacity", () => {
+  const vars = Chromatic.themeToCssVars(Chromatic.resolveTheme({ theme: "lark-dark" }));
+  assert.equal(vars["--placeholder-opacity"], ".7");
+  assert.equal(Chromatic.themeToCssVars(Chromatic.resolveTheme({ theme: "midnight" }))["--git-ignored"], "#687385");
+});

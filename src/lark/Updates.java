@@ -892,7 +892,8 @@ public final class Updates {
                     tryApplyPending(staged, target, target.resolveSibling("lark-native.exe.bak"));
                     continue;
                 }
-                if ("app/lark-git.exe".equals(name) || "app/lark-git".equals(name)) {
+                if ("app/lark-git.exe".equals(name) || "app/lark-git".equals(name)
+                        || "app/lark-git-linux".equals(name) || "app/lark-git-mac".equals(name)) {
                     // 5.0.1 Rust Git helper. It runs only per request, so it is normally not
                     // locked; stage + swap the same way as lark-native.exe to be safe.
                     String file = name.substring("app/".length());

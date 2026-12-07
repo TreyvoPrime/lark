@@ -309,3 +309,70 @@ fn rejected_login_is_classified_as_auth() {
     // the token is never echoed back
     assert!(!r.to_string().contains("gho_expiredToken123"));
 }
+
+fn clone_req(parent: &Path, url: &str, branch: &str, target: &Path, extra: &str) -> Value {
+    let req = format!(
+        r#"{{"id":9,"op":"clone","dir":{},"url":{},"branch":{},"target":{}{}}}"#,
+        serde_json::to_string(&parent.to_string_lossy()).unwrap(),
+        serde_json::to_string(url).unwrap(),
+        serde_json::to_string(branch).unwrap(),
+        serde_json::to_string(&target.to_string_lossy()).unwrap(),
+        extra
+    );
+    serde_json::from_str(&lark_git::handle_line(&req)).unwrap()
+}
+
+#[test]
+fn clone_creates_a_real_repository_with_history_and_branch() {
+    let f = Fixture::new("clone");
+    std::env::set_var("LARK_GIT_TEST_LOCAL_REMOTES", "1");
+    let target = f.root.join("projects").join("space-game");
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    let r = clone_req(&f.root, f.bare.to_str().unwrap(), "main", &target, "");
+    assert_eq!(r["code"], "cloned", "{r}");
+    assert_eq!(r["git"], true);
+    assert!(target.join(".git").is_dir(), "clone has a .git folder");
+    assert!(target.join("Main.java").is_file());
+    assert_eq!(git(&target, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
+    // The Git panel works on the clone (this was "not a Git repository" before).
+    let c: Value = serde_json::from_str(&lark_git::handle_line(&format!(
+        r#"{{"op":"changes","dir":{}}}"#,
+        serde_json::to_string(&target.to_string_lossy()).unwrap()
+    )))
+    .unwrap();
+    assert_eq!(c["ok"], true, "{c}");
+}
+
+#[test]
+fn clone_refuses_existing_folder_and_foreign_urls() {
+    let f = Fixture::new("clone-exists");
+    std::env::set_var("LARK_GIT_TEST_LOCAL_REMOTES", "1");
+    let target = f.root.join("taken");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::write(target.join("keep.txt"), "keep").unwrap();
+    let r = clone_req(&f.root, f.bare.to_str().unwrap(), "", &target, "");
+    assert_eq!(r["code"], "exists", "{r}");
+    assert_eq!(r["message"], "A folder with this name already exists. Open it or pick a new name.");
+    assert!(target.join("keep.txt").is_file(), "existing folder untouched");
+
+    for bad in ["https://evil.example/a/b.git", "https://github.com/a/b/c", "https://x:y@github.com/a/b", "ext::sh -c evil", "-u"] {
+        let t = f.root.join("bad");
+        let r = clone_req(&f.root, bad, "", &t, "");
+        assert_eq!(r["code"], "bad-request", "{bad}: {r}");
+        assert!(!t.exists());
+    }
+}
+
+#[test]
+fn clone_token_never_lands_in_config_or_reply() {
+    let f = Fixture::new("clone-token");
+    std::env::set_var("LARK_GIT_TEST_LOCAL_REMOTES", "1");
+    let target = f.root.join("with-token");
+    let token = format!("ghu_{}", "Q".repeat(36));
+    let r = clone_req(&f.root, f.bare.to_str().unwrap(), "", &target, &format!(r#","token":"{token}""#));
+    assert_eq!(r["code"], "cloned", "{r}");
+    assert!(!r.to_string().contains(&token));
+    let cfg = std::fs::read_to_string(target.join(".git").join("config")).unwrap();
+    assert!(!cfg.contains(&token), "token written to .git/config");
+    assert!(!cfg.to_lowercase().contains("extraheader"), "auth header persisted");
+}
