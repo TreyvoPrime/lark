@@ -32,6 +32,8 @@ fi
   cp "target/$target/release/lark-desktop-shell.exe" ../../packaging/desktop/bin/LarkDesktop.exe
   cargo build --release --target "$target" --manifest-path ../lark-native/Cargo.toml
   cp "../lark-native/target/$target/release/lark-native.exe" ../../packaging/desktop/bin/lark-native.exe
+  cargo build --release --target "$target" --manifest-path ../lark-git/Cargo.toml
+  cp "../lark-git/target/$target/release/lark-git.exe" ../../packaging/desktop/bin/lark-git.exe
 )
 cp packaging/desktop/bin/LarkDesktop.exe "packaging/desktop/bin/Lark Desktop.exe"
 (
@@ -79,6 +81,25 @@ fetch_cached() {
   packaging/fetch-portable-jdk.sh "$os" "$arch" "$dest"
 }
 
+# Copy the Linux/Mac lark-git helper to $2 if one is available (built or provided).
+cp_unix_git() {
+  case "$1" in
+    linux) g=${LARK_GIT_LINUX:-packaging/desktop/bin/lark-git-linux} ;;
+    mac) g=${LARK_GIT_MAC:-packaging/desktop/bin/lark-git-mac} ;;
+    *) return 0 ;;
+  esac
+  if [ ! -f "$g" ] && [ "$1" = linux ] && [ "$(uname -s)" = Linux ] && command -v cargo >/dev/null 2>&1; then
+    if cargo build --locked --release --manifest-path native/lark-git/Cargo.toml >&2; then
+      g=native/lark-git/target/release/lark-git
+    fi
+  fi
+  if [ -f "$g" ]; then
+    cp "$g" "$2"; chmod 755 "$2"
+  elif [ "$1" = mac ]; then
+    echo "Note: no Mac lark-git (set LARK_GIT_MAC to the CI artifact); Mac users only get the Git helper if their Mac install zip included it." >&2
+  fi
+}
+
 stage_desktop() {
   stage=$1
   mkdir -p "$stage/app"
@@ -86,6 +107,12 @@ stage_desktop() {
   cp dist/lark.jar "$stage/app/lark.jar"
   cp packaging/lark-bluetooth.exe "$stage/app/lark-bluetooth.exe"
   cp packaging/desktop/bin/lark-native.exe "$stage/app/lark-native.exe"
+  cp packaging/desktop/bin/lark-git.exe "$stage/app/lark-git.exe"
+  # 5.0.1: the update feed sends lark-desktop-update.zip to every OS, so the update zip also
+  # carries the Linux (and, when built, Mac) Git helper under OS-suffixed names.
+  for uos in linux mac; do
+    cp_unix_git "$uos" "$stage/app/lark-git-$uos"
+  done
   cp packaging/desktop/README-DESKTOP.txt "$stage/README.txt"
   cp packaging/desktop/start-lark-desktop.sh "$stage/start-lark-desktop.sh"
   cp packaging/desktop/start-lark-desktop.sh "$stage/Launch Lark Desktop.command"
@@ -165,6 +192,14 @@ pack_unix() {
     cp "$native" "$stage/app/lark-native"; chmod 755 "$stage/app/lark-native"
   elif [ "${LARK_REQUIRE_NATIVE:-0}" = 1 ]; then
     echo "Missing native helper for $os/$arch" >&2; exit 1
+  fi
+  cp_unix_git "$os" "$stage/app/lark-git"
+  if [ -f "$stage/app/lark-git" ]; then
+    :
+  elif [ "${LARK_REQUIRE_NATIVE:-0}" = 1 ]; then
+    echo "Missing lark-git helper for $os/$arch (build native/lark-git on that OS or set LARK_GIT_${os})" >&2; exit 1
+  else
+    echo "Note: no lark-git for $os; that zip's Git panel will explain the helper is missing." >&2
   fi
   cp packaging/desktop/README-DESKTOP.txt "$stage/README.txt"
   cp packaging/desktop/start-lark-desktop.sh "$stage/start-lark-desktop.sh"

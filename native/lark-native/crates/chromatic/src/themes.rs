@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use lark_smartbuild::json::{obj, parse, JsonValue};
 
-pub const CURATED_THEME_IDS: [&str; 8] = [
+pub const CURATED_THEME_IDS: [&str; 13] = [
     "lark-dark",
     "lark-light",
     "midnight",
@@ -13,6 +13,11 @@ pub const CURATED_THEME_IDS: [&str; 8] = [
     "ember",
     "aurora",
     "graphite",
+    "flamingo",
+    "kingfisher",
+    "toucan",
+    "peacock",
+    "cockatiel",
 ];
 
 pub fn migrate_theme_id(raw: &str) -> &'static str {
@@ -35,6 +40,11 @@ pub fn migrate_theme_id(raw: &str) -> &'static str {
         "ember" | "copper" | "hearth" | "cedar" | "espresso" | "flare" | "rosewood" => "ember",
         "aurora" | "moss" | "tide" | "lagoon" | "harbor" | "lilac" | "candy" => "aurora",
         "graphite" => "graphite",
+        "flamingo" => "flamingo",
+        "kingfisher" => "kingfisher",
+        "toucan" => "toucan",
+        "peacock" => "peacock",
+        "cockatiel" => "cockatiel",
         _ => "lark-dark",
     }
 }
@@ -398,6 +408,9 @@ mod tests {
         assert_eq!(migrate_theme_id("porcelain"), "lark-light");
         assert_eq!(migrate_theme_id("espresso"), "ember");
         assert_eq!(migrate_theme_id("graphite"), "graphite");
+        assert_eq!(migrate_theme_id("Flamingo"), "flamingo");
+        assert_eq!(migrate_theme_id("cockatiel"), "cockatiel");
+        assert!(is_curated_theme("peacock"));
     }
 
     #[test]

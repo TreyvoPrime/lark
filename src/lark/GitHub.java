@@ -7,6 +7,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -61,6 +63,8 @@ public final class GitHub {
         pendingUntil = 0;
         settings.clearGithubSession();
         settings.save();
+        avatarCache.clear();
+        lastSyncProblem = "";
         generation++;
         return new Json.Obj().put("ok", true).put("login", "");
     }
@@ -84,8 +88,15 @@ public final class GitHub {
         expectOk(accessToken, user);
         String login = user.obj == null ? "" : user.obj.str("login", "");
         if (login.isBlank()) throw new RequestFail(502, "GitHub didn't return an account name.");
+        if (settings.githubLogin != null && !settings.githubLogin.isBlank() && !settings.githubLogin.equalsIgnoreCase(login)) {
+            // A different GitHub account: never reuse the previous account's gist or friends.
+            settings.githubSyncGistId = "";
+            settings.githubSyncAt = 0;
+            settings.githubFriends = "";
+        }
         settings.githubLogin = login;
         settings.save();
+        cacheAvatar(login, user.obj == null ? "" : user.obj.str("avatar_url", ""));
         generation++;
     }
 
@@ -161,7 +172,7 @@ public final class GitHub {
                 .put("public", false)
                 .put("request_oauth_on_install", true)
                 .put("default_events", new Json.Arr())
-                .put("default_permissions", new Json.Obj().put("contents", "write").put("metadata", "read"))
+                .put("default_permissions", new Json.Obj().put("contents", "write").put("metadata", "read").put("gists", "write"))
                 .put("hook_attributes", new Json.Obj().put("url", "https://lark.rocks/").put("active", false));
         return """
                 <!DOCTYPE html>
@@ -491,10 +502,76 @@ public final class GitHub {
     }
 
     public Json.Obj pull(Projects projects, String owner, String repo, String branch) {
+        return pull(projects, owner, repo, branch, "");
+    }
+
+    static final String GIT_NEEDED_NOTE =
+            "Cloned without Git history because Git isn't installed (or Lark's Git helper is missing). "
+            + "Pull, Changed files and Switch branch need Git. Install Git from https://git-scm.com/downloads, then clone again into a new folder.";
+
+    /**
+     * 5.0.1: clone with a real {@code git clone} through lark-git so the project has a .git folder
+     * and Pull, Changed files and Switch branch work. Falls back to the GitHub API download (with a
+     * note) when Git or the helper is missing.
+     */
+    public Json.Obj pull(Projects projects, String owner, String repo, String branch, String name) {
+        requireToken();
+        owner = checkName(owner, "owner");
+        repo = checkName(repo, "repository");
+        branch = checkBranch(branch);
+        String target = name == null || name.isBlank() ? repo : name.trim();
+        if (projects.nameTaken(target)) {
+            throw new RequestFail(409, "A folder with this name already exists. Open it or pick a new name.");
+        }
+        String fallbackNote = GIT_NEEDED_NOTE;
+        if (LarkGit.find() != null) {
+            Path dir = projects.root().resolve(projects.cloneId(target));
+            Json.Obj res;
+            try {
+                Files.createDirectories(projects.root());
+                res = LarkGit.call("clone", projects.root(), new Json.Obj()
+                        .put("url", "https://github.com/" + owner + "/" + repo + ".git")
+                        .put("branch", branch)
+                        .put("target", dir.toAbsolutePath().normalize().toString())
+                        .put("token", tokenForGit()), 600);
+            } catch (RequestFail helperFailed) {
+                if (helperFailed.status != 503) throw helperFailed;
+                res = null;
+            } catch (IOException io) {
+                res = null;
+            }
+            if (res != null) {
+                String code = res.str("code", "");
+                if (res.bool("ok") && Files.isDirectory(dir.resolve(".git"))) {
+                    String id = projects.adoptClonedFolder(target);
+                    return new Json.Obj().put("ok", true).put("id", id)
+                            .put("files", res.longVal("files")).put("git", true);
+                }
+                switch (code) {
+                    case "exists" -> throw new RequestFail(409, "A folder with this name already exists. Open it or pick a new name.");
+                    case "auth" -> throw new RequestFail(401, "GitHub didn't accept your sign-in for this repository. Click Sign in again, or check that you can see it.");
+                    case "no-remote-branch" -> throw new RequestFail(404, "Couldn't find " + owner + "/" + repo + " on branch " + branch + ".");
+                    case "git-missing", "git-too-old" -> fallbackNote = GIT_NEEDED_NOTE;
+                    case "bad-request" -> { if (!"Unknown request.".equals(res.str("message", ""))) throw new RequestFail(400, res.str("message", "Lark couldn't clone that repository.")); fallbackNote = GIT_NEEDED_NOTE; }
+                    default -> throw new RequestFail(502, res.str("message", "Git couldn't clone this repository."));
+                }
+            }
+        }
+        return pullViaApi(projects, owner, repo, branch, name).put("git", false).put("note", fallbackNote);
+    }
+
+    /** Old behaviour: download text files through the GitHub API (no .git folder). */
+    private Json.Obj pullViaApi(Projects projects, String owner, String repo, String branch, String name) {
         String token = requireToken();
         owner = checkName(owner, "owner");
         repo = checkName(repo, "repository");
         branch = checkBranch(branch);
+        String target = name == null || name.isBlank() ? repo : name.trim();
+        // Check before downloading anything, so a repeated clone gets a clear choice instead
+        // of silently landing in "repo-2".
+        if (projects.nameTaken(target)) {
+            throw new RequestFail(409, "A folder with this name already exists. Open it or pick a new name.");
+        }
         String repoPath = "/repos/" + enc(owner) + "/" + enc(repo);
         Api tree = call(token, "GET", repoPath + "/git/trees/" + branchPath(branch) + "?recursive=1", null);
         if (tree.status == 404 || tree.status == 409) {
@@ -535,7 +612,7 @@ public final class GitHub {
             if (files.size() > 200) throw new RequestFail(400, "That repository has too many text files for Lark.");
         }
         if (files.isEmpty()) throw new RequestFail(400, "That repository didn't have any text files Lark can open.");
-        String id = projects.importFiles(repo, files);
+        String id = projects.importFiles(target, files);
         return new Json.Obj().put("ok", true).put("id", id).put("files", files.size());
     }
 
@@ -666,6 +743,20 @@ public final class GitHub {
         throw new RequestFail(status, message);
     }
 
+    /**
+     * Token for Rust Git pulls, refreshed if needed. Empty when signed out or when GitHub
+     * refused the refresh (the helper then reports that a sign-in is needed).
+     */
+    String tokenForGit() {
+        try {
+            ensureFreshToken();
+        } catch (RequestFail expired) {
+            return "";
+        }
+        String token = settings.githubToken;
+        return token == null ? "" : cleanToken(token);
+    }
+
     private String requireToken() {
         ensureFreshToken();
         if (settings.githubToken == null || settings.githubToken.isBlank()) {
@@ -752,6 +843,236 @@ public final class GitHub {
             out.append(enc(parts[i]));
         }
         return out.toString();
+    }
+
+
+    // ---------------------------------------------------------------------------------------------
+    // Lark 5.0.1: the Lark Account is your GitHub sign-in. There is no hosted Lark account server.
+    // ---------------------------------------------------------------------------------------------
+
+    static final String GIST_PERMISSION_HELP =
+            "Settings sync needs permission to create one secret gist (lark-settings.json) on your GitHub account. "
+            + "Lark only stores themes and editor preferences there, never tokens, passwords, keys or Share secrets. "
+            + "Click \"Reconnect with sync\" to sign in again and allow it.";
+
+    private final java.util.concurrent.ConcurrentHashMap<String, String> avatarCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile String lastSyncProblem = "";
+
+    private static boolean validLogin(String login) {
+        return login != null && login.matches("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})");
+    }
+
+    /** Profile for the Account panel. The avatar is proxied as a data: URL (the UI's CSP blocks remote images). */
+    public Json.Obj accountStatus() {
+        boolean tokenSet = settings.githubToken != null && !settings.githubToken.isBlank();
+        String login = settings.githubLogin == null ? "" : settings.githubLogin;
+        boolean expired = false;
+        if (tokenSet && settings.githubTokenExpiresAt > 0 && System.currentTimeMillis() >= settings.githubTokenExpiresAt
+                && (settings.githubRefreshToken == null || settings.githubRefreshToken.isBlank())) {
+            expired = true;
+        }
+        Json.Obj out = new Json.Obj()
+                .put("ok", true)
+                .put("provider", "github")
+                .put("devAccountApi", System.getenv("LARK_ACCOUNT_API") != null && !System.getenv("LARK_ACCOUNT_API").isBlank())
+                .put("signedIn", tokenSet && validLogin(login) && !expired)
+                .put("signInAgain", expired)
+                .put("login", login)
+                .put("displayName", settings.shareDisplayName == null || settings.shareDisplayName.isBlank() ? login : settings.shareDisplayName)
+                .put("bird", settings.shareBird == null ? "" : settings.shareBird)
+                .put("profileUrl", validLogin(login) ? "https://github.com/" + login : "")
+                .put("avatar", validLogin(login) ? avatarCache.getOrDefault(login.toLowerCase(Locale.ROOT), "") : "")
+                .put("syncGist", settings.githubSyncGistId == null ? "" : settings.githubSyncGistId)
+                .put("syncAt", settings.githubSyncAt)
+                .put("syncProblem", lastSyncProblem)
+                .put("syncKeys", LarkAccountSync.ALLOWED.size());
+        Json.Arr friends = new Json.Arr();
+        for (String f : friendLogins()) {
+            friends.add(new Json.Obj().put("login", f)
+                    .put("avatar", avatarCache.getOrDefault(f.toLowerCase(Locale.ROOT), ""))
+                    .put("profileUrl", "https://github.com/" + f));
+        }
+        out.put("friends", friends);
+        return out;
+    }
+
+    /** Refreshes the signed-in profile from GitHub (name and avatar). Expired logins come back as signInAgain. */
+    public Json.Obj accountRefresh() {
+        String token;
+        try {
+            token = requireToken();
+        } catch (RequestFail fail) {
+            return accountStatus().put("signInAgain", settings.githubLogin != null && !settings.githubLogin.isBlank());
+        }
+        Api user = call(token, "GET", "/user", null);
+        if (user.status == 401) {
+            return accountStatus().put("signedIn", false).put("signInAgain", true);
+        }
+        if (user.status >= 200 && user.status < 300 && user.obj != null) {
+            String login = user.obj.str("login", "");
+            if (validLogin(login)) {
+                if (!login.equals(settings.githubLogin)) {
+                    settings.githubLogin = login;
+                    settings.save();
+                }
+                cacheAvatar(login, user.obj.str("avatar_url", ""));
+            }
+        }
+        return accountStatus();
+    }
+
+    private void cacheAvatar(String login, String url) {
+        if (!validLogin(login) || url == null || !url.startsWith("https://avatars.githubusercontent.com/")) return;
+        String key = login.toLowerCase(Locale.ROOT);
+        if (avatarCache.containsKey(key)) return;
+        try {
+            String sized = url + (url.contains("?") ? "&" : "?") + "s=96";
+            HttpRequest req = HttpRequest.newBuilder(URI.create(sized)).timeout(Duration.ofSeconds(15))
+                    .header("User-Agent", "Lark-IDE/" + Settings.VERSION).GET().build();
+            HttpResponse<byte[]> res = http().send(req, HttpResponse.BodyHandlers.ofByteArray());
+            String type = res.headers().firstValue("Content-Type").orElse("").toLowerCase(Locale.ROOT);
+            if (res.statusCode() != 200 || res.body().length > 256 * 1024) return;
+            if (!(type.startsWith("image/png") || type.startsWith("image/jpeg") || type.startsWith("image/gif") || type.startsWith("image/webp"))) return;
+            String mime = type.split(";")[0].trim();
+            avatarCache.put(key, "data:" + mime + ";base64," + java.util.Base64.getEncoder().encodeToString(res.body()));
+        } catch (Exception ignored) {
+            // The UI falls back to an initial.
+        } 
+    }
+
+    java.util.List<String> friendLogins() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String raw = settings.githubFriends == null ? "" : settings.githubFriends;
+        for (String part : raw.split(",")) {
+            String f = part.trim();
+            if (validLogin(f) && out.stream().noneMatch(x -> x.equalsIgnoreCase(f))) out.add(f);
+        }
+        return out;
+    }
+
+    /** Adds a friend by GitHub username after confirming the account exists via the public users API. */
+    public Json.Obj friendAdd(String rawLogin) {
+        String login = rawLogin == null ? "" : rawLogin.trim().replaceFirst("^@", "");
+        if (!validLogin(login)) throw new RequestFail(400, "That doesn't look like a GitHub username. Use letters, numbers and single dashes.");
+        if (login.equalsIgnoreCase(settings.githubLogin)) throw new RequestFail(400, "That's you! Add someone else's GitHub username.");
+        String token = requireToken();
+        Api user = call(token, "GET", "/users/" + enc(login), null);
+        if (user.status == 404) throw new RequestFail(404, "No GitHub account is called " + login + ".");
+        expectOk(token, user);
+        String real = user.obj == null ? login : user.obj.str("login", login);
+        if (!validLogin(real)) real = login;
+        if (real.equalsIgnoreCase(settings.githubLogin)) throw new RequestFail(400, "That's you! Add someone else's GitHub username.");
+        java.util.List<String> friends = friendLogins();
+        final String finalReal = real;
+        if (friends.stream().noneMatch(x -> x.equalsIgnoreCase(finalReal))) friends.add(real);
+        if (friends.size() > 200) throw new RequestFail(400, "You can save up to 200 friends.");
+        settings.githubFriends = String.join(",", friends);
+        settings.save();
+        if (user.obj != null) cacheAvatar(real, user.obj.str("avatar_url", ""));
+        return accountStatus().put("added", real);
+    }
+
+    public Json.Obj friendRemove(String login) {
+        java.util.List<String> friends = friendLogins();
+        friends.removeIf(x -> x.equalsIgnoreCase(login == null ? "" : login.trim()));
+        settings.githubFriends = String.join(",", friends);
+        settings.save();
+        return accountStatus();
+    }
+
+    private RequestFail gistFailure(String token, Api res) {
+        String msg = githubMessage(res).toLowerCase(Locale.ROOT);
+        if (res.status == 401) {
+            return new RequestFail(401, "Your GitHub sign-in expired. Click Sign in again.");
+        }
+        if (res.status == 403 || res.status == 404 || msg.contains("resource not accessible") || msg.contains("scope")) {
+            lastSyncProblem = "gist-permission";
+            return new RequestFail(403, GIST_PERMISSION_HELP);
+        }
+        try {
+            expectOk(token, res);
+        } catch (RequestFail fail) {
+            return fail;
+        }
+        return new RequestFail(502, "GitHub returned " + res.status + ".");
+    }
+
+    /** Finds the lark-settings.json secret gist: the remembered id first, then the user's gist list. */
+    private String findSyncGist(String token) {
+        String id = settings.githubSyncGistId == null ? "" : settings.githubSyncGistId;
+        if (!id.isBlank()) {
+            Api one = call(token, "GET", "/gists/" + enc(id), null);
+            if (one.status == 200 && one.obj != null && one.obj.obj("files") != null
+                    && one.obj.obj("files").obj(LarkAccountSync.GIST_FILE) != null) return id;
+            if (one.status == 401 || one.status == 403) throw gistFailure(token, one);
+        }
+        Api list = call(token, "GET", "/gists?per_page=100", null);
+        if (list.status != 200) throw gistFailure(token, list);
+        if (list.array != null) {
+            for (Json.Value v : list.array.values()) {
+                if (!(v instanceof Json.Obj g)) continue;
+                Json.Obj files = g.obj("files");
+                if (files == null || files.obj(LarkAccountSync.GIST_FILE) == null) continue;
+                if (g.bool("public")) continue; // only ever use a secret gist
+                String gid = g.str("id", "");
+                if (gid.matches("[A-Za-z0-9]{1,64}")) return gid;
+            }
+        }
+        return "";
+    }
+
+    /** Uploads the allowlisted preferences to the secret gist (creating it the first time). */
+    public Json.Obj syncPush() {
+        String token = requireToken();
+        Json.Obj payload = LarkAccountSync.payload(settings);
+        String content = payload.write();
+        if (content.length() > LarkAccountSync.MAX_BYTES) throw new RequestFail(413, "Your settings are too large to sync.");
+        if (LarkAccountSync.leaksCredential(content, settings)) {
+            throw new RequestFail(500, "Lark stopped the sync because it would have uploaded a secret. Nothing was sent.");
+        }
+        Json.Obj files = new Json.Obj().put(LarkAccountSync.GIST_FILE, new Json.Obj().put("content", content));
+        String id = findSyncGist(token);
+        Api res;
+        if (id.isBlank()) {
+            Json.Obj body = new Json.Obj().put("description", LarkAccountSync.GIST_DESCRIPTION).put("public", false).put("files", files);
+            res = call(token, "POST", "/gists", body.write());
+        } else {
+            Json.Obj body = new Json.Obj().put("description", LarkAccountSync.GIST_DESCRIPTION).put("files", files);
+            res = call(token, "PATCH", "/gists/" + enc(id), body.write());
+        }
+        if (res.status < 200 || res.status >= 300 || res.obj == null) throw gistFailure(token, res);
+        String gid = res.obj.str("id", id);
+        settings.githubSyncGistId = gid != null && gid.matches("[A-Za-z0-9]{1,64}") ? gid : "";
+        settings.githubSyncAt = System.currentTimeMillis();
+        settings.save();
+        lastSyncProblem = "";
+        return accountStatus().put("synced", payload.obj("settings") == null ? 0 : payload.obj("settings").keys().size());
+    }
+
+    /** Downloads the gist and applies only allowlisted preferences. */
+    public Json.Obj syncPull() {
+        String token = requireToken();
+        String id = findSyncGist(token);
+        if (id.isBlank()) throw new RequestFail(404, "There's no Lark settings backup on GitHub yet. Click Back up settings first.");
+        Api res = call(token, "GET", "/gists/" + enc(id), null);
+        if (res.status != 200 || res.obj == null) throw gistFailure(token, res);
+        Json.Obj file = res.obj.obj("files") == null ? null : res.obj.obj("files").obj(LarkAccountSync.GIST_FILE);
+        if (file == null || file.bool("truncated")) throw new RequestFail(413, "The settings backup on GitHub is too large to restore.");
+        Json.Obj remote;
+        try {
+            remote = Json.parseObj(file.str("content", "{}"));
+        } catch (RuntimeException bad) {
+            throw new RequestFail(422, "The settings backup on GitHub isn't valid Lark settings.");
+        }
+        Json.Obj apply = LarkAccountSync.applicable(remote);
+        synchronized (settings) {
+            settings.applyJsonObj(apply, true);
+            settings.githubSyncGistId = id;
+            settings.githubSyncAt = System.currentTimeMillis();
+            settings.save();
+        }
+        lastSyncProblem = "";
+        return accountStatus().put("restored", apply.keys().size());
     }
 
     private record Api(int status, Json.Obj obj, Json.Arr array) {

@@ -5,16 +5,16 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 
-test("Lark 5.0 version consistency across Java, Rust shell, Settings fallback, and release notes", () => {
+test("Lark 5.0.x version consistency across Java, Rust shell, Settings fallback, and release notes", () => {
   const settingsJava = fs.readFileSync(path.join(root, "src/lark/Settings.java"), "utf8");
   const cargoToml = fs.readFileSync(path.join(root, "native/lark-desktop-shell/Cargo.toml"), "utf8");
   const settingsView = fs.readFileSync(path.join(root, "web/js/settings-view.js"), "utf8");
-  const releaseNotes = fs.readFileSync(path.join(root, "RELEASE_NOTES_5.0.0.md"), "utf8");
+  const releaseNotes = fs.readFileSync(path.join(root, "RELEASE_NOTES_5.0.1.md"), "utf8");
 
-  assert.match(settingsJava, /VERSION\s*=\s*"5\.0\.0"/);
-  assert.match(cargoToml, /version\s*=\s*"5\.0\.0"/);
-  assert.match(settingsView, /"5\.0\.0"/);
-  assert.match(releaseNotes, /Lark 5\.0\.0/);
+  assert.match(settingsJava, /VERSION\s*=\s*"5\.0\.1"/);
+  assert.match(cargoToml, /version\s*=\s*"5\.0\.1"/);
+  assert.match(settingsView, /"5\.0\.1"/);
+  assert.match(releaseNotes, /Lark 5\.0\.1/);
 });
 
 test("index.html wires Design System 2.0, single-column menus, two-pane Blocks Library, and Lark Home (without Blocks rail tab)", () => {

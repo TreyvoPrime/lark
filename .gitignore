@@ -13,3 +13,4 @@ native/lark-native/target/
 native/lark-desktop-shell/target/
 native/lark-bookmarks/target/
 native/lark-search/target/
+native/lark-git/target/

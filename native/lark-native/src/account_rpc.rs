@@ -187,6 +187,22 @@ pub fn handle_serve_op(
                 ])),
             );
         }
+        // 5.0.1 GitHub-gist sync: Rust owns the allowlist; Java only moves bytes to GitHub.
+        "account.gistPayload" => {
+            let local = req
+                .get("localSettings")
+                .map(to_acc)
+                .unwrap_or_else(|| acc_json::obj(vec![]));
+            let payload = lark_account::gist_payload(&local);
+            put_result(resp, Ok(acc_json::obj(vec![("ok", acc_json::JsonValue::Bool(true)), ("payload", payload)])));
+        }
+        "account.gistApply" => {
+            let remote = req.get("payload").map(to_acc).unwrap_or(acc_json::JsonValue::Null);
+            match lark_account::gist_apply(&remote) {
+                Ok(settings) => put_result(resp, Ok(acc_json::obj(vec![("ok", acc_json::JsonValue::Bool(true)), ("settings", settings)]))),
+                Err(e) => put_result(resp, Err((400, e))),
+            }
+        }
         "account.syncRestoreBackup" => {
             put_result(resp, mgr.restore_backup());
         }

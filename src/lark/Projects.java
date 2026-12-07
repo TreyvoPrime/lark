@@ -315,6 +315,54 @@ public final class Projects {
         return id;
     }
 
+    /** Folder name (project id) a clone with this display name would use. */
+    public String cloneId(String name) {
+        return slug(cleanName(name));
+    }
+
+    /** Register a folder that `git clone` just created inside the projects folder, keeping its .git. */
+    public synchronized String adoptClonedFolder(String name) {
+        String clean = cleanName(name);
+        String id = slug(clean);
+        Path dir = root().resolve(id);
+        if (!Files.isDirectory(dir)) throw new RequestFail(500, "The cloned folder is missing.");
+        if (!Files.isRegularFile(dir.resolve(".lark.json"))) {
+            try {
+                writeMeta(dir, new Meta(clean, ""));
+            } catch (IOException e) {
+                throw new RequestFail(500, "Couldn't save the project details for the clone.");
+            }
+        }
+        excludeLarkFilesFromGit(dir);
+        settings.lastProject = id;
+        settings.save();
+        return id;
+    }
+
+    /** Lark's own files inside a project; they aren't part of the user's code. */
+    static final List<String> LARK_OWNED_GIT_EXCLUDES = List.of("/.lark.json", "/.lark-out/", "/.lark-check/", "/.lark-smartbuild/");
+
+    /** Add Lark-owned files to .git/info/exclude so they don't show up as new files in Changed files. */
+    static void excludeLarkFilesFromGit(Path dir) {
+        Path info = dir.resolve(".git").resolve("info");
+        if (!Files.isDirectory(dir.resolve(".git"))) return; // worktrees/submodules use a .git file; leave them alone
+        Path exclude = info.resolve("exclude");
+        try {
+            Files.createDirectories(info);
+            String current = Files.isRegularFile(exclude) ? Files.readString(exclude, StandardCharsets.UTF_8) : "";
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (String l : current.split("\\R")) have.add(l.trim());
+            StringBuilder add = new StringBuilder();
+            for (String p : LARK_OWNED_GIT_EXCLUDES) if (!have.contains(p)) add.append(p).append('\n');
+            if (add.length() == 0) return;
+            String prefix = current.isEmpty() || current.endsWith("\n") ? "" : "\n";
+            Files.writeString(exclude, current + prefix + "# Added by Lark: Lark's own project files\n" + add,
+                    StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.TRUNCATE_EXISTING);
+        } catch (IOException ignored) {
+            // Not fatal: the clone still works, .lark.json may show as a new file.
+        }
+    }
+
     public String importZip(String name, InputStream in) {
         List<TextFile> files = new ArrayList<>();
         long total = 0;
@@ -1090,6 +1138,12 @@ public final class Projects {
 
     private Object lock(String id) {
         return locks.computeIfAbsent(id, k -> new Object());
+    }
+
+    /** True when a project folder (or linked external folder) already uses this name's id. */
+    public boolean nameTaken(String name) {
+        String id = slug(cleanName(name));
+        return Files.exists(root().resolve(id)) || externalDir(id) != null;
     }
 
     private String uniqueId(String base) {

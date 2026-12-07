@@ -392,6 +392,57 @@ pub fn extract_portable_payload(
     ])
 }
 
+/// Categories that may go to a GitHub *secret* gist. Secret gists are readable by anyone with
+/// the link, so only look-and-feel / editor preferences are included (no profile, shortcuts,
+/// JVM arguments, extensions or bookmarks).
+pub const GIST_CATEGORIES: &[&str] = &["theme", "customThemes", "syntax", "keywordColors", "editorFont", "editorBehavior", "interface"];
+
+/// True for strings that look like GitHub / OAuth credentials, regardless of key name.
+pub fn looks_like_secret(s: &str) -> bool {
+    let t = s.trim();
+    ["gho_", "ghp_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "sk-", "xox"].iter().any(|p| t.starts_with(p))
+        || t.contains("-----BEGIN")
+}
+
+fn gist_toggles() -> BTreeMap<String, bool> {
+    let mut map = BTreeMap::new();
+    for cat in SYNC_CATEGORIES {
+        map.insert(cat.id.to_owned(), GIST_CATEGORIES.contains(&cat.id));
+    }
+    map
+}
+
+fn strip_secrets(map: &mut BTreeMap<String, JsonValue>) {
+    map.retain(|k, v| {
+        if is_never_synced_key(k) || !category_for_key(k).map(|c| GIST_CATEGORIES.contains(&c)).unwrap_or(false) {
+            return false;
+        }
+        match v {
+            JsonValue::Str(s) => !looks_like_secret(s) && !contains_sensitive_or_local_path(s),
+            other => !looks_like_secret(&other.to_json_string()),
+        }
+    });
+}
+
+/// Payload written to the lark-settings.json gist.
+pub fn gist_payload(local_settings: &JsonValue) -> JsonValue {
+    let base = extract_portable_payload(local_settings, &gist_toggles(), &BTreeMap::new());
+    let mut settings = base.get("settings").and_then(JsonValue::as_obj).cloned().unwrap_or_default();
+    strip_secrets(&mut settings);
+    json::obj(vec![
+        ("schemaVersion", JsonValue::Num(SYNC_SCHEMA_VERSION as f64)),
+        ("app", JsonValue::Str("Lark".to_owned())),
+        ("settings", JsonValue::Obj(settings)),
+    ])
+}
+
+/// Settings from a downloaded gist that are safe to apply locally.
+pub fn gist_apply(remote: &JsonValue) -> Result<JsonValue, String> {
+    let (mut known, _unknown) = validate_remote_payload(remote)?;
+    strip_secrets(&mut known);
+    Ok(JsonValue::Obj(known))
+}
+
 /// Validates and migrates a remote sync payload. Returns `(portable_settings, unknown_fields)`.
 pub fn validate_remote_payload(
     payload: &JsonValue,
@@ -575,6 +626,51 @@ mod tests {
             settings.get("defaultJvmArgs").and_then(JsonValue::as_str),
             Some("-Xmx1G")
         );
+    }
+
+    #[test]
+    fn gist_payload_never_contains_credentials_or_secrets() {
+        let local = json::obj(vec![
+            ("theme", JsonValue::Str("flamingo".to_owned())),
+            ("fontSize", JsonValue::Num(14.0)),
+            ("githubToken", JsonValue::Str("gho_secret".to_owned())),
+            ("githubRefreshToken", JsonValue::Str("ghr_secret".to_owned())),
+            ("githubClientSecret", JsonValue::Str("appsecret".to_owned())),
+            ("githubClientId", JsonValue::Str("Iv1.abc".to_owned())),
+            ("shareRelayUrl", JsonValue::Str("wss://relay".to_owned())),
+            ("accessToken", JsonValue::Str("x".to_owned())),
+            ("shareDisplayName", JsonValue::Str("Treyvon".to_owned())),
+            ("defaultJvmArgs", JsonValue::Str("-Xmx1G".to_owned())),
+            ("accentColor", JsonValue::Str("ghp_looksLikeAToken".to_owned())),
+        ]);
+        let payload = gist_payload(&local);
+        let text = payload.to_json_string();
+        let settings = payload.get("settings").unwrap().as_obj().unwrap();
+        assert_eq!(settings.get("theme").and_then(JsonValue::as_str), Some("flamingo"));
+        assert!(settings.contains_key("fontSize"));
+        for secret in ["gho_secret", "ghr_secret", "appsecret", "Iv1.abc", "wss://relay", "ghp_looksLikeAToken"] {
+            assert!(!text.contains(secret), "{secret} leaked into gist payload");
+        }
+        for key in ["githubToken", "githubRefreshToken", "githubClientSecret", "githubClientId", "shareRelayUrl", "accessToken", "shareDisplayName", "defaultJvmArgs"] {
+            assert!(!settings.contains_key(key), "{key} must not be synced to a gist");
+        }
+    }
+
+    #[test]
+    fn gist_apply_drops_injected_secret_fields() {
+        let remote = json::obj(vec![
+            ("schemaVersion", JsonValue::Num(1.0)),
+            ("settings", json::obj(vec![
+                ("theme", JsonValue::Str("toucan".to_owned())),
+                ("githubToken", JsonValue::Str("gho_evil".to_owned())),
+                ("updateFeed", JsonValue::Str("https://evil.example/update.json".to_owned())),
+            ])),
+        ]);
+        let applied = gist_apply(&remote).unwrap();
+        let m = applied.as_obj().unwrap();
+        assert_eq!(m.get("theme").and_then(JsonValue::as_str), Some("toucan"));
+        assert!(!m.contains_key("githubToken"));
+        assert!(!m.contains_key("updateFeed"));
     }
 
     #[test]

@@ -1,0 +1,56 @@
+diff --git a/.github/workflows/ide-upgrade-checks.yml b/.github/workflows/ide-upgrade-checks.yml
+index d05a0ea..d313fad 100644
+--- a/.github/workflows/ide-upgrade-checks.yml
++++ b/.github/workflows/ide-upgrade-checks.yml
+@@ -25,6 +25,11 @@ jobs:
+       - uses: actions/setup-node@v4
+         with:
+           node-version: '20'
++      - uses: dtolnay/rust-toolchain@stable
++      - name: Test the lark-git helper (Pull, Changed files, Switch branch)
++        run: cargo test --manifest-path native/lark-git/Cargo.toml
++      - name: Test the Rust account/settings crates (gist allowlist)
++        run: cargo test --workspace --manifest-path native/lark-native/Cargo.toml
+       - name: Build the packaged IDE
+         run: bash ./package.sh
+       - name: Compile and run isolated integration checks
+@@ -34,15 +39,36 @@ jobs:
+             test/Check.java test/DesktopWindowCheck.java test/ShareCheck.java test/ShareEditingCheck.java \
+             test/ShareBirdCheck.java test/ShareLanBirdCheck.java test/ShareCodeCheck.java test/ShareNearbyCheck.java \
+             test/TerminalGitCheck.java test/TerminalCancellationCheck.java \
+-            test/SettingsMinimapCheck.java test/FlowCheck.java test/GitHubAuthCheck.java test/ProjectWatchersCheck.java test/ProjectWatcherHttpCheck.java
++            test/SettingsMinimapCheck.java test/FlowCheck.java test/GitHubAuthCheck.java test/ProjectWatchersCheck.java test/ProjectWatcherHttpCheck.java \
++            test/BrowserFinderCheck.java test/LarkGitCheck.java test/LarkAccountCheck.java
+           case "$RUNNER_OS" in Windows) classpath='dist/lark.jar;build/test';; *) classpath='dist/lark.jar:build/test';; esac
+           export LARK_HOME="$RUNNER_TEMP/lark-share-check"
+-          for check in Check DesktopWindowCheck ShareCheck ShareEditingCheck ShareBirdCheck ShareLanBirdCheck ShareCodeCheck ShareNearbyCheck TerminalGitCheck TerminalCancellationCheck FlowCheck GitHubAuthCheck ProjectWatchersCheck ProjectWatcherHttpCheck; do
++          for check in Check DesktopWindowCheck ShareCheck ShareEditingCheck ShareBirdCheck ShareLanBirdCheck ShareCodeCheck ShareNearbyCheck TerminalGitCheck TerminalCancellationCheck FlowCheck GitHubAuthCheck ProjectWatchersCheck ProjectWatcherHttpCheck BrowserFinderCheck LarkGitCheck LarkAccountCheck; do
+             java -cp "$classpath" "lark.$check"
+           done
+           LARK_HOME="$RUNNER_TEMP/lark-settings-check" java -cp "$classpath" lark.SettingsMinimapCheck
+       - name: Run editor and collaboration regressions
+-        run: node --test test/java-parse.test.js test/diagnostic-range.test.cjs test/file-save.test.cjs test/share-document.test.cjs test/share-scroll.test.cjs test/theme-palettes.test.cjs test/site-releases.test.cjs test/terminal-input.test.cjs test/project-watch-ui.test.cjs
++        run: node --test test/java-parse.test.js test/diagnostic-range.test.cjs test/file-save.test.cjs test/share-document.test.cjs test/share-scroll.test.cjs test/theme-palettes.test.cjs test/site-releases.test.cjs test/terminal-input.test.cjs test/project-watch-ui.test.cjs test/lark501.test.cjs
++  lark-git-macos:
++    # Builds the macOS lark-git helper (Apple Silicon and Intel) for packaging/make-desktop.sh (LARK_GIT_MAC).
++    runs-on: macos-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: dtolnay/rust-toolchain@stable
++        with:
++          targets: aarch64-apple-darwin,x86_64-apple-darwin
++      - name: Build universal lark-git
++        run: |
++          cargo build --release --manifest-path native/lark-git/Cargo.toml --target aarch64-apple-darwin
++          cargo build --release --manifest-path native/lark-git/Cargo.toml --target x86_64-apple-darwin
++          lipo -create -output lark-git-mac \
++            native/lark-git/target/aarch64-apple-darwin/release/lark-git \
++            native/lark-git/target/x86_64-apple-darwin/release/lark-git
++          ./lark-git-mac --version
++      - uses: actions/upload-artifact@v4
++        with:
++          name: lark-git-mac
++          path: lark-git-mac
+   desktop-launcher:
+     runs-on: windows-latest
+     defaults:

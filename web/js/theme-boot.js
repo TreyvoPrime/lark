@@ -35,7 +35,7 @@
     };
     var resolved = map[saved] || saved || "lark-dark";
     root.setAttribute("data-theme", resolved);
-    var isLight = resolved === "lark-light" || resolved === "arctic";
+    var isLight = resolved === "lark-light" || resolved === "arctic" || resolved === "cockatiel";
     root.setAttribute("data-theme-mode", isLight ? "light" : "dark");
     root.style.colorScheme = isLight ? "light" : "dark";
   } catch (e) { /* private mode */ }

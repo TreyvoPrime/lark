@@ -14,7 +14,7 @@ body { font-family: var(--ui-font); font-size: 13px; }
 *::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 *::-webkit-scrollbar-button { display: none; }
 input, select, textarea, button { font-family: inherit; letter-spacing: 0; }
-input::placeholder, textarea::placeholder { color: var(--muted); opacity: .7; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: var(--placeholder-opacity, .7); }
 input:not([type="checkbox"]):not([type="range"]):not([type="file"]), textarea, select {
   box-shadow: none; transition: border-color 120ms ease, background-color 120ms ease;
 }
