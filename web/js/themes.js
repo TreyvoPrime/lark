@@ -983,7 +983,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#1D141B", fg: "#F3E3EC", cursor: "#FF7BB5", magenta: "#FF7EB9", brightMagenta: "#FF9FCB" }),
-        git: Object.assign({}, DARK_GIT, { ignored: "#89919D" })
+        git: Object.assign({}, DARK_GIT, { modified: "#7BB6F5", deleted: "#E7A2A7", ignored: "#ADB5BB", renamed: "#CFA2EA", conflict: "#E8A563" })
       }
     },
 
@@ -1077,7 +1077,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#0F192A", fg: "#E0EBF9", cursor: "#FF9A3C", blue: "#3FA9FF", brightBlue: "#7CC4FF" }),
-        git: Object.assign({}, DARK_GIT, { ignored: "#8B939F" })
+        git: Object.assign({}, DARK_GIT, { added: "#7DCA89", modified: "#8EBEF5", deleted: "#E7A8AD", untracked: "#74C9B9", ignored: "#B5B9BF", renamed: "#D3AAEA", conflict: "#E8AD6F" })
       }
     },
 
@@ -1171,7 +1171,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#121A15", fg: "#E5EFE1", cursor: "#FFB240", yellow: "#F5E26B", green: "#C5EB6B" }),
-        git: Object.assign({}, DARK_GIT, { ignored: "#8B939F" })
+        git: Object.assign({}, DARK_GIT, { added: "#83CC8D", modified: "#90BFF5", deleted: "#E7ACB1", untracked: "#7ACBBB", ignored: "#B8BCC2", renamed: "#D4ACEA", conflict: "#E8AF72" })
       }
     },
 
@@ -1265,7 +1265,7 @@
         },
         diagnostics: DARK_DIAGNOSTICS,
         terminal: Object.assign({}, DARK_TERMINAL, { bg: "#101B1D", fg: "#DFF0EE", cursor: "#F2C14E", cyan: "#3FE0C5", magenta: "#B794FF" }),
-        git: Object.assign({}, DARK_GIT, { ignored: "#8B939F" })
+        git: Object.assign({}, DARK_GIT, { added: "#87CE91", modified: "#94C1F5", deleted: "#E7AEB3", untracked: "#80CDBD", ignored: "#BABEC4", renamed: "#D6B0EA", conflict: "#E8B175" })
       }
     },
 
@@ -1358,11 +1358,8 @@
           focusRing: "#C2410C"
         },
         diagnostics: LIGHT_DIAGNOSTICS,
-        terminal: Object.assign({}, LIGHT_TERMINAL, { bg: "#FFF9EC", fg: "#2A2216", cursor: "#D9480F" }),
-        git: Object.assign({}, LIGHT_GIT, {
-          added: "#196E2F", deleted: "#B71C28", untracked: "#0E6A5F",
-          ignored: "#5B6167", renamed: "#7045BF", conflict: "#A04300"
-        })
+        terminal: Object.assign({}, LIGHT_TERMINAL, { bg: "#FFF9EC", fg: "#2A2216", cursor: "#C9440F", white: "#687179" }),
+        git: Object.assign({}, LIGHT_GIT, { added: "#19662B", modified: "#1152BB", deleted: "#AC1925", untracked: "#0E6459", ignored: "#555B61", renamed: "#6A42B3", conflict: "#943F00" })
       }
     }
 

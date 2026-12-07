@@ -26,8 +26,10 @@ final class LarkGit {
     /** Operations that change the working tree or history. */
     static final Set<String> WRITES = Set.of("pull", "stage", "unstage", "commit", "switch");
 
+    /** The plain platform file name (lark-git.exe on Windows, lark-git elsewhere). */
     static String binaryName() {
-        return binaryNames()[0];
+        boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        return windows ? "lark-git.exe" : "lark-git";
     }
 
     /**
@@ -37,8 +39,10 @@ final class LarkGit {
     static String[] binaryNames() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (os.contains("win")) return new String[]{"lark-git.exe"};
-        if (os.contains("mac") || os.contains("darwin")) return new String[]{"lark-git", "lark-git-mac"};
-        return new String[]{"lark-git", "lark-git-linux"};
+        // The suffixed helpers come from the shared update zip, so they are the newest; a plain
+        // app/lark-git from an older install zip is only a fallback.
+        if (os.contains("mac") || os.contains("darwin")) return new String[]{"lark-git-mac", "lark-git"};
+        return new String[]{"lark-git-linux", "lark-git"};
     }
 
     static Path find() {
@@ -56,9 +60,9 @@ final class LarkGit {
                 }
             }
         }
-        String bin = names[0];
         Path cwd = Path.of("").toAbsolutePath().normalize();
-        for (Path base : new Path[]{cwd, cwd.getParent()}) {
+        for (String bin : names) {
+          for (Path base : new Path[]{cwd, cwd.getParent()}) {
             if (base == null) continue;
             for (Path c : new Path[]{
                     base.resolve("app").resolve(bin),
@@ -66,6 +70,7 @@ final class LarkGit {
                     base.resolve("packaging").resolve("desktop").resolve("bin").resolve(bin)}) {
                 if (Files.isRegularFile(c)) return c;
             }
+          }
         }
         return null;
     }

@@ -122,3 +122,35 @@ test("No tokens or API keys in tracked files or packaged builds", () => {
     for (const re of patterns) assert.doesNotMatch(content, re, `${a} contains something that looks like a credential`);
   }
 });
+
+test("'Show full diff' really shows the full diff, long lines included, and the note is accurate", () => {
+  // Pull the note helper out of app.js and run it.
+  const start = app.indexOf("  function diffTruncationNote(");
+  const end = app.indexOf("\n  }\n", start) + 4;
+  const src = app.slice(start, end);
+  const make = (full) => new Function("gitPanel", src + "\nreturn diffTruncationNote;")({ diff: { full } });
+  const note = make(false);
+  const line = (o) => Object.assign({ k: "add" }, o);
+  // One shortened long line, no dropped lines.
+  assert.equal(
+    note({ truncated: true, totalLines: 3, shortenedLines: 1 }, [line(), line({ s: true }), line()]),
+    "Showing 1 very long line shortened. Use Show full diff to see everything."
+  );
+  // Dropped lines only.
+  assert.equal(
+    note({ truncated: true, totalLines: 5000 }, Array.from({ length: 1500 }, () => line())),
+    "Showing the first 1500 of 5000 lines. Use Show full diff to see everything."
+  );
+  // Read limit hit on a huge one-line file.
+  assert.equal(
+    note({ truncated: true, totalLines: 2, readLimited: true, shortenedLines: 1 }, [line({ k: "hunk" }), line({ s: true })]),
+    "This diff is very large, so only the beginning is shown here, with 1 very long line shortened. Use Show full diff to see everything."
+  );
+  // Full view with nothing cut: no note.
+  assert.equal(make(true)({ truncated: false, full: true }, [line()]), "");
+  // The "Show full diff" button is hidden once the full diff is loaded.
+  assert.match(app, /\$\("git-diff-full"\)\.hidden = !r\.truncated \|\| Boolean\(r\.full\);/);
+  // Long lines render as a virtualized horizontal strip (pieces fill in as they scroll into view).
+  assert.match(app, /new IntersectionObserver\(/);
+  assert.match(read("web/css/app.css"), /\.git-diff-longline \{ display: flex; overflow-x: auto;/);
+});

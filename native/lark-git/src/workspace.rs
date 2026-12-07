@@ -5,11 +5,14 @@ use std::path::Path;
 
 /// Lines shown before a diff is truncated (the UI offers "Show full diff").
 pub const DIFF_PREVIEW_LINES: usize = 1500;
-pub const DIFF_FULL_LINES: usize = 60_000;
-/// Longest single line sent to the UI (minified files can be one 40 MB line).
+pub const DIFF_FULL_LINES: usize = usize::MAX; // "Show full diff": bounded by DIFF_FULL_MAX_BYTES instead
+/// Longest single line sent to the shortened (first) view; minified files can be one 40 MB line.
+/// "Show full diff" sends long lines whole (in pieces the UI renders progressively).
 pub const DIFF_MAX_LINE_CHARS: usize = 2_000;
-/// Total text budget for one diff response, so a huge file can't freeze the UI.
+/// Total text budget for the shortened view, so a huge file can't freeze the UI.
 pub const DIFF_MAX_BYTES: usize = 2 * 1024 * 1024;
+/// Hard safety limit for "Show full diff": beyond this the diff can't be shown in the app.
+pub const DIFF_FULL_MAX_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
@@ -79,6 +82,8 @@ pub struct DiffLine {
     pub old: Option<u32>,
     pub new: Option<u32>,
     pub text: String,
+    /// This text was cut short (shortened view only).
+    pub shortened: bool,
 }
 
 #[derive(Debug, Default)]
@@ -89,6 +94,10 @@ pub struct ParsedDiff {
     pub total_lines: usize,
     pub added: u32,
     pub removed: u32,
+    /// Lines whose text was cut short in the shortened view.
+    pub shortened_lines: usize,
+    /// git's output passed the read limit, so the diff is incomplete.
+    pub read_limited: bool,
 }
 
 fn hunk_starts(h: &str) -> Option<(u32, u32)> {
@@ -103,7 +112,13 @@ fn hunk_starts(h: &str) -> Option<(u32, u32)> {
 }
 
 /// Parse unified diff text into display lines, keeping at most `limit` body lines.
+/// This is the shortened view: long lines and the total size are capped.
 pub fn parse_unified_diff(raw: &str, limit: usize) -> ParsedDiff {
+    parse_diff(raw, limit, false)
+}
+
+/// `full` = "Show full diff": no line-length or byte caps. The UI renders rows in batches.
+pub fn parse_diff(raw: &str, limit: usize, full: bool) -> ParsedDiff {
     let mut d = ParsedDiff::default();
     let (mut old, mut new) = (0u32, 0u32);
     let mut in_hunk = false;
@@ -125,7 +140,7 @@ pub fn parse_unified_diff(raw: &str, limit: usize) -> ParsedDiff {
                 new = n;
                 d.total_lines += 1;
                 if d.lines.len() < limit {
-                    d.lines.push(DiffLine { kind: "hunk", old: None, new: None, text: line.to_owned() });
+                    d.lines.push(DiffLine { kind: "hunk", old: None, new: None, text: line.to_owned(), shortened: false });
                 } else {
                     d.truncated = true;
                 }
@@ -171,15 +186,20 @@ pub fn parse_unified_diff(raw: &str, limit: usize) -> ParsedDiff {
             }
             _ => (None, None),
         };
-        if d.lines.len() < limit && bytes < DIFF_MAX_BYTES {
-            let shown: String = if text.chars().count() > DIFF_MAX_LINE_CHARS {
+        if full || (d.lines.len() < limit && bytes < DIFF_MAX_BYTES) {
+            if full && d.lines.len() >= limit {
                 d.truncated = true;
-                text.chars().take(DIFF_MAX_LINE_CHARS).chain("… (line shortened)".chars()).collect()
+                continue;
+            }
+            let (shown, shortened) = if !full && text.chars().count() > DIFF_MAX_LINE_CHARS {
+                d.truncated = true;
+                d.shortened_lines += 1;
+                (text.chars().take(DIFF_MAX_LINE_CHARS).chain("… (line shortened)".chars()).collect(), true)
             } else {
-                text.to_owned()
+                (text.to_owned(), false)
             };
             bytes += shown.len();
-            d.lines.push(DiffLine { kind, old: o, new: n, text: shown });
+            d.lines.push(DiffLine { kind, old: o, new: n, text: shown, shortened });
         } else {
             d.truncated = true;
         }
@@ -292,27 +312,69 @@ pub fn diff(dir: &Path, path: &str, staged: bool, full: bool) -> Map<String, Val
         }
         args.extend(["--".into(), path.into()]);
     }
-    let o = match git.run(&args, false, crate::LOCAL_TIMEOUT) {
-        Ok(o) => o,
+    // Shortened view: stop reading git's output a little past the size budget instead of
+    // buffering a huge file. Full view: read up to a hard safety limit.
+    let read_limit = if full { DIFF_FULL_MAX_BYTES } else { DIFF_MAX_BYTES + 256 * 1024 };
+    let (o, read_limited) = match git.run_limited(&args, false, crate::LOCAL_TIMEOUT, Some(read_limit)) {
+        Ok(x) => x,
         Err(e) => return fail_run(e),
     };
+    if full && read_limited {
+        return out(
+            code::ERROR,
+            false,
+            "This diff is larger than 64 MB, so Lark can't show it. Use the Terminal (for example: git diff -- <file>).",
+        );
+    }
     // --no-index exits 1 when files differ.
-    if o.code != 0 && !(untracked && o.code == 1) {
+    if !read_limited && o.code != 0 && !(untracked && o.code == 1) {
         return out(code::ERROR, false, format!("Git couldn't show this diff: {}", first_line(&o.stderr)));
     }
     let limit = if full { DIFF_FULL_LINES } else { DIFF_PREVIEW_LINES };
-    let d = parse_unified_diff(&o.stdout, limit);
+    let mut raw: &str = &o.stdout;
+    if raw.ends_with('\u{FFFD}') {
+        // The read limit fell inside a multi-byte character; drop the partial one.
+        raw = raw.trim_end_matches('\u{FFFD}');
+    }
+    if read_limited {
+        // The last line may be cut mid-way. A huge one-line file has no newline inside the
+        // part we read, so keep what we have: the shortened view cuts that line anyway.
+        if let Some(i) = raw.rfind('\n') {
+            if raw.len() - i < DIFF_MAX_LINE_CHARS {
+                raw = &raw[..i];
+            }
+        }
+    }
+    let mut d = parse_diff(raw, limit, full);
+    if read_limited {
+        d.truncated = true;
+        d.read_limited = true;
+    }
     let mut m = out("diff", true, if d.binary { "Binary file, no preview." } else { "" });
     m.insert("path".into(), json!(path));
     m.insert("staged".into(), json!(staged));
     m.insert("binary".into(), json!(d.binary));
     m.insert("truncated".into(), json!(d.truncated));
+    m.insert("full".into(), json!(full));
+    m.insert("shortenedLines".into(), json!(d.shortened_lines));
+    m.insert("readLimited".into(), json!(d.read_limited));
     m.insert("totalLines".into(), json!(d.total_lines));
     m.insert("added".into(), json!(d.added));
     m.insert("removed".into(), json!(d.removed));
     m.insert(
         "lines".into(),
-        Value::Array(d.lines.into_iter().map(|l| json!({"k": l.kind, "o": l.old, "n": l.new, "t": l.text})).collect()),
+        Value::Array(
+            d.lines
+                .into_iter()
+                .map(|l| {
+                    let mut v = json!({"k": l.kind, "o": l.old, "n": l.new, "t": l.text});
+                    if l.shortened {
+                        v["s"] = json!(true);
+                    }
+                    v
+                })
+                .collect(),
+        ),
     );
     m
 }

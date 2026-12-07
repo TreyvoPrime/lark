@@ -376,3 +376,28 @@ fn clone_token_never_lands_in_config_or_reply() {
     assert!(!cfg.contains(&token), "token written to .git/config");
     assert!(!cfg.to_lowercase().contains("extraheader"), "auth header persisted");
 }
+
+#[test]
+fn show_full_diff_returns_a_40mb_one_line_file_whole_and_shortened_view_stays_small() {
+    let f = Fixture::new("oneline");
+    let me = f.clone("me");
+    let line = "x".repeat(40 * 1024 * 1024) + "END";
+    std::fs::write(me.join("bundle.min.js"), format!("{line}\n")).unwrap();
+    let short = call(serde_json::json!({"op": "diff", "dir": me, "path": "bundle.min.js"}));
+    assert_eq!(short["truncated"], true);
+    assert_eq!(short["full"], false);
+    assert_eq!(short["shortenedLines"], 1);
+    let short_len: usize = short["lines"].as_array().unwrap().iter().map(|l| l["t"].as_str().unwrap().len()).sum();
+    assert!(short_len < 10_000, "shortened view is small: {short_len}");
+    let started = std::time::Instant::now();
+    let full = call(serde_json::json!({"op": "diff", "dir": me, "path": "bundle.min.js", "full": true}));
+    assert_eq!(full["ok"], true, "{full}");
+    assert_eq!(full["truncated"], false);
+    assert_eq!(full["full"], true);
+    let texts: Vec<&str> = full["lines"].as_array().unwrap().iter().map(|l| l["t"].as_str().unwrap()).collect();
+    let joined = texts.concat();
+    assert!(joined.ends_with("END"), "full diff includes the end of the long line");
+    assert!(joined.len() >= 40 * 1024 * 1024, "full diff is the whole line: {}", joined.len());
+    assert!(!joined.contains("line shortened"));
+    eprintln!("full 40 MB one-line diff took {:?}", started.elapsed());
+}

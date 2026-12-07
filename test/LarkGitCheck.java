@@ -152,6 +152,19 @@ public final class LarkGitCheck {
                         }
                     }
                 }
+                // Lark's own .lark.json must not show up as a new file in Changed files.
+                check(Files.isRegularFile(cloned.resolve(".lark.json")), "clone has .lark.json");
+                String exclude = Files.readString(cloned.resolve(".git/info/exclude"));
+                check(exclude.lines().anyMatch(l -> l.trim().equals("/.lark.json")), "exclude lists /.lark.json: " + exclude);
+                Files.createDirectories(cloned.resolve(".lark-out"));
+                Files.writeString(cloned.resolve(".lark-out/Main.class"), "x");
+                Json.Obj ch = LarkGit.call("changes", cloned, null, 30);
+                check(!ch.write().contains(".lark.json") && !ch.write().contains(".lark-out"), "Lark files hidden from Changed files: " + ch.write());
+                Files.writeString(cloned.resolve("User.java"), "class User {}\n");
+                check(LarkGit.call("changes", cloned, null, 30).write().contains("User.java"), "user files still listed");
+                String before = Files.readString(cloned.resolve(".git/info/exclude"));
+                Projects.excludeLarkFilesFromGit(cloned);
+                check(before.equals(Files.readString(cloned.resolve(".git/info/exclude"))), "exclude entries aren't duplicated");
                 RequestFail dup = expectFail(() -> gh.pull(projects, "octocat", "demo-repo", "main", "real-clone"), 409);
                 check(dup.getMessage().equals("A folder with this name already exists. Open it or pick a new name."), "real clone repeat message");
                 System.out.println("real clone via lark-git checked");
@@ -195,9 +208,12 @@ public final class LarkGitCheck {
                 System.setProperty("lark.install", install.toString());
                 Path found = LarkGit.find();
                 check(found != null && found.equals(install.resolve("app/" + unixName)), "find() uses the OS-suffixed helper: " + found);
-                // A plain app/lark-git (from the Linux/Mac install zip) still wins.
+                // An older plain app/lark-git (from the Linux/Mac install zip) never gets updated,
+                // so the OS-suffixed helper from the update zip wins.
                 Files.copy(helper, install.resolve("app/lark-git"));
-                check(install.resolve("app/lark-git").equals(LarkGit.find()), "plain app/lark-git preferred");
+                check(install.resolve("app/" + unixName).equals(LarkGit.find()), "OS-suffixed helper preferred over plain app/lark-git");
+                Files.delete(install.resolve("app/" + unixName));
+                check(install.resolve("app/lark-git").equals(LarkGit.find()), "plain app/lark-git is the fallback");
             } finally {
                 if (old == null) System.clearProperty("lark.install"); else System.setProperty("lark.install", old);
                 if (oldHelper != null) System.setProperty("lark.git.helper", oldHelper);

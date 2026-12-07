@@ -8257,7 +8257,7 @@
     }
     $("git-diff-stats").textContent = "+" + (r.added || 0) + " −" + (r.removed || 0);
     $("git-diff-stats").setAttribute("aria-label", (r.added || 0) + " lines added, " + (r.removed || 0) + " lines removed");
-    $("git-diff-full").hidden = !r.truncated;
+    $("git-diff-full").hidden = !r.truncated || Boolean(r.full);
     const lines = r.lines || [];
     if (!lines.length) { body.textContent = "No line changes (only file mode or name changed)."; return; }
     const table = document.createElement("table");
@@ -8271,15 +8271,20 @@
       colgroup.appendChild(col);
     });
     table.appendChild(colgroup);
+    // Rows go into an explicit <tbody> (a fragment can't be appended to a table directly).
+    const tbody = document.createElement("tbody");
+    table.appendChild(tbody);
     const frag = document.createDocumentFragment();
     const cell = (tr, cls, text) => { const td = document.createElement("td"); td.className = cls; td.textContent = text == null ? "" : String(text); tr.appendChild(td); return td; };
+    // Rows are built into `frag`, which renderProgressively() moves into the table in
+    // batches, so a huge "Show full diff" never blocks the page in one go.
     if (!gitPanel.side) {
       lines.forEach((l) => {
         const tr = document.createElement("tr");
         tr.className = "dl-" + l.k;
         cell(tr, "ln", l.o); cell(tr, "ln", l.n);
         cell(tr, "mk", l.k === "add" ? "+" : l.k === "del" ? "−" : "");
-        cell(tr, "tx", l.t);
+        fillText(cell(tr, "tx", ""), l.t);
         frag.appendChild(tr);
       });
     } else {
@@ -8287,37 +8292,109 @@
       let i = 0;
       while (i < lines.length) {
         const l = lines[i];
-        if (l.k === "del" || l.k === "add") {
+        if ((l.k === "del" || l.k === "add")) {
           const dels = [], adds = [];
           while (i < lines.length && lines[i].k === "del") dels.push(lines[i++]);
           while (i < lines.length && lines[i].k === "add") adds.push(lines[i++]);
           for (let j = 0; j < Math.max(dels.length, adds.length); j++) {
             const tr = document.createElement("tr");
             const d = dels[j], a = adds[j];
-            cell(tr, "ln", d?.o); cell(tr, "tx " + (d ? "dl-del" : "dl-gap"), d?.t);
-            cell(tr, "ln", a?.n); cell(tr, "tx " + (a ? "dl-add" : "dl-gap"), a?.t);
+            cell(tr, "ln", d?.o); fillText(cell(tr, "tx " + (d ? "dl-del" : "dl-gap"), ""), d?.t);
+            cell(tr, "ln", a?.n); fillText(cell(tr, "tx " + (a ? "dl-add" : "dl-gap"), ""), a?.t);
             frag.appendChild(tr);
           }
           continue;
         }
         const tr = document.createElement("tr");
         tr.className = "dl-" + l.k;
-        if (l.k === "hunk" || l.k === "meta") { const td = cell(tr, "tx", l.t); td.colSpan = 4; }
-        else { cell(tr, "ln", l.o); cell(tr, "tx", l.t); cell(tr, "ln", l.n); cell(tr, "tx", l.t); }
+        if (l.k === "hunk" || l.k === "meta") { const td = fillText(cell(tr, "tx", ""), l.t); td.colSpan = 4; }
+        else { cell(tr, "ln", l.o); fillText(cell(tr, "tx", ""), l.t); cell(tr, "ln", l.n); fillText(cell(tr, "tx", ""), l.t); }
         frag.appendChild(tr);
         i++;
       }
     }
-    table.appendChild(frag);
     body.appendChild(table);
-    if (r.truncated) {
-      const more = document.createElement("p");
-      more.className = "git-empty";
-      more.textContent = "Showing the first " + lines.length + " of " + r.totalLines + " lines. Use Show full diff to see everything.";
-      body.appendChild(more);
+    const note = diffTruncationNote(r, lines);
+    let noteEl = null;
+    if (note) {
+      noteEl = document.createElement("p");
+      noteEl.className = "git-empty";
+      noteEl.textContent = note;
+      noteEl.hidden = true;
+      body.appendChild(noteEl);
     }
+    renderProgressively(tbody, frag, () => { if (noteEl) noteEl.hidden = false; });
   }
 
+  /** Accurate wording for a cut-short diff: dropped lines vs. shortened long lines. */
+  function diffTruncationNote(r, lines) {
+    if (!r.truncated) return "";
+    const shown = lines.length;
+    const dropped = r.readLimited ? 0 : Math.max(0, (r.totalLines || 0) - shown);
+    const shortened = r.shortenedLines || lines.filter((l) => l.s).length;
+    const parts = [];
+    if (dropped > 0) parts.push("the first " + shown + " of " + r.totalLines + " lines");
+    if (shortened > 0) parts.push(shortened === 1 ? "1 very long line shortened" : shortened + " very long lines shortened");
+    let text = parts.length ? "Showing " + parts.join(", with ") + "." : "Part of this diff is hidden.";
+    if (r.readLimited) {
+      text = "This diff is very large, so only the beginning is shown here" + (shortened > 0 ? ", with 1 very long line shortened" : "") + ".";
+    }
+    if (!gitPanel.diff?.full) text += " Use Show full diff to see everything.";
+    return text;
+  }
+
+  /** A very long line (minified file) is shown as one horizontally scrolling strip of fixed-width
+      pieces. Only the pieces in view are filled in, so a 40 MB line never blocks the page. */
+  const DIFF_LONG_LINE_CHARS = 4000;
+  const DIFF_LONG_PIECE_CHARS = 1000;
+  function fillText(td, text) {
+    const t = text == null ? "" : String(text);
+    if (t.length <= DIFF_LONG_LINE_CHARS) { td.textContent = t; return td; }
+    const strip = document.createElement("div");
+    strip.className = "git-diff-longline";
+    strip.setAttribute("role", "region");
+    strip.setAttribute("aria-label", "Long line, " + t.length.toLocaleString() + " characters. Scroll sideways to read it.");
+    strip.tabIndex = 0;
+    const pieces = [];
+    for (let i = 0; i < t.length;) {
+      let cut = Math.min(i + DIFF_LONG_PIECE_CHARS, t.length);
+      const code = t.charCodeAt(cut - 1);
+      if (cut < t.length && code >= 0xd800 && code <= 0xdbff) cut++;
+      const piece = document.createElement("span");
+      piece.className = "git-diff-piece";
+      // Size each piece from its character count so the scrollbar is right before it's filled.
+      piece.style.width = ((cut - i) * 0.602) + "em";
+      piece.dataset.text = t.slice(i, cut);
+      pieces.push(piece);
+      strip.appendChild(piece);
+      i = cut;
+    }
+    const fill = (piece) => {
+      if (piece.dataset.text != null) { piece.textContent = piece.dataset.text; delete piece.dataset.text; }
+    };
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { fill(e.target); io.unobserve(e.target); }
+    }, { root: strip, rootMargin: "0px 150% 0px 150%" });
+    pieces.forEach((p) => io.observe(p));
+    fill(pieces[0]);
+    td.classList.add("has-longline");
+    td.appendChild(strip);
+    return td;
+  }
+
+  /** Move rows from `frag` into the table body a batch at a time, yielding to the browser between batches. */
+  function renderProgressively(tbody, frag, done) {
+    const token = (gitPanel.renderToken = (gitPanel.renderToken || 0) + 1);
+    const BATCH = 300;
+    const step = () => {
+      if (token !== gitPanel.renderToken) return; // a newer render replaced this one
+      let n = 0;
+      while (frag.firstChild && n < BATCH) { tbody.appendChild(frag.firstChild); n++; }
+      if (frag.firstChild) window.requestAnimationFrame(step);
+      else if (done) done();
+    };
+    step();
+  }
   function closeGitDiff() {
     $("git-diff").hidden = true;
     gitPanel.diffData = null;

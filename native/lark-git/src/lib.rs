@@ -8,7 +8,6 @@
 
 use serde_json::{json, Map, Value};
 use std::ffi::OsStr;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -59,6 +58,14 @@ pub enum RunError {
     Io(String),
 }
 
+/// Stop a child process we started (the handle lives in the waiting thread, so signal by pid).
+fn kill_pid(pid: u32) {
+    #[cfg(unix)]
+    let _ = Command::new("kill").args(["-9", &pid.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    #[cfg(not(unix))]
+    let _ = Command::new("taskkill").args(["/F", "/PID", &pid.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
 /// One Git invocation context. The token lives only in this struct and in the
 /// environment of child `git` processes that talk to https://github.com/.
 pub struct Git {
@@ -92,6 +99,17 @@ impl Git {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        self.run_limited(args, auth, timeout, None).map(|(o, _)| o)
+    }
+
+    /// Like `run`, but keeps at most `stdout_limit` bytes of stdout. Once the limit is passed,
+    /// git is stopped and the second value is true, so a huge diff isn't fully buffered.
+    pub fn run_limited<I, S>(&self, args: I, auth: bool, timeout: Duration, stdout_limit: Option<usize>) -> Result<(Out, bool), RunError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        use std::io::Read;
         let mut cmd = Command::new(&self.git_bin);
         cmd.arg("--no-optional-locks").arg("--literal-pathspecs").arg("-C").arg(&self.dir);
         for a in args {
@@ -144,9 +162,33 @@ impl Git {
         };
         let mut so = child.stdout.take().expect("stdout");
         let mut se = child.stderr.take().expect("stderr");
+        let pid = child.id();
+        let over_limit = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let over_limit_reader = over_limit.clone();
         let t1 = thread::spawn(move || {
             let mut b = Vec::new();
-            let _ = so.read_to_end(&mut b);
+            match stdout_limit {
+                None => {
+                    let _ = so.read_to_end(&mut b);
+                }
+                Some(limit) => {
+                    let mut buf = [0u8; 64 * 1024];
+                    loop {
+                        match so.read(&mut buf) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => {
+                                b.extend_from_slice(&buf[..n]);
+                                if b.len() > limit {
+                                    over_limit_reader.store(true, Ordering::SeqCst);
+                                    kill_pid(pid);
+                                    // Stop here: don't keep buffering the rest of a huge output.
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             b
         });
         let t2 = thread::spawn(move || {
@@ -169,9 +211,11 @@ impl Git {
                 Err(e) => return Err(RunError::Io(e.to_string())),
             }
         };
-        let stdout = String::from_utf8_lossy(&t1.join().unwrap_or_default()).into_owned();
+        let raw_stdout = t1.join().unwrap_or_default();
+        let stdout = String::from_utf8_lossy(&raw_stdout).into_owned();
         let stderr = self.redact(&String::from_utf8_lossy(&t2.join().unwrap_or_default()));
-        Ok(Out { code: status.code().unwrap_or(-1), stdout, stderr })
+        let limited = over_limit.load(Ordering::SeqCst);
+        Ok((Out { code: status.code().unwrap_or(-1), stdout, stderr }, limited))
     }
 
     fn local<I, S>(&self, args: I) -> Result<Out, RunError>
@@ -375,7 +419,7 @@ pub(crate) fn inspect_repo_root(git: &Git) -> Result<(), Map<String, Value>> {
         return Err(out(
             code::NOT_REPO,
             false,
-            "This project isn't a Git repository yet, so there's nothing to pull and no changes to list. Push it to GitHub once to set one up, or clone a repository from the GitHub panel.",
+            "This project isn't a Git repository yet, so there's nothing to pull and no changes to list. Push it to GitHub once to set one up, or use Home › Clone Repository… to clone one.",
         ));
     }
     let top_path = PathBuf::from(top.stdout.trim());
@@ -569,7 +613,7 @@ pub fn pull(dir: &Path, token: Option<String>) -> Map<String, Value> {
         let mut m = out(
             code::NO_COMMITS,
             false,
-            "This project has no commits yet, so there's nothing to fast-forward. Push it first, or clone the repository from the GitHub panel.",
+            "This project has no commits yet, so there's nothing to fast-forward. Push it first, or use Home › Clone Repository… to clone it again into a new folder.",
         );
         base_fields(&mut m, &info);
         return m;
