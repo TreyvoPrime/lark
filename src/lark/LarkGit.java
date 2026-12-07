@@ -99,7 +99,12 @@ final class LarkGit {
             if (line == null || line.isBlank()) {
                 throw new RequestFail(500, "Lark's Git helper stopped unexpectedly. Nothing was changed by Lark; try again, or use the Terminal.");
             }
-            Json.Obj res = Json.parseObj(line);
+            Json.Obj res;
+            try {
+                res = Json.parseObj(line);
+            } catch (RuntimeException bad) {
+                throw new RequestFail(502, "Lark's Git helper sent an answer Lark couldn't read. Reinstall Lark, or use the Terminal.");
+            }
             res.put("engine", "lark-git");
             return res;
         } catch (java.util.concurrent.TimeoutException e) {

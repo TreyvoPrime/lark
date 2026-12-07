@@ -6,6 +6,10 @@ use std::path::Path;
 /// Lines shown before a diff is truncated (the UI offers "Show full diff").
 pub const DIFF_PREVIEW_LINES: usize = 1500;
 pub const DIFF_FULL_LINES: usize = 60_000;
+/// Longest single line sent to the UI (minified files can be one 40 MB line).
+pub const DIFF_MAX_LINE_CHARS: usize = 2_000;
+/// Total text budget for one diff response, so a huge file can't freeze the UI.
+pub const DIFF_MAX_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
@@ -103,6 +107,7 @@ pub fn parse_unified_diff(raw: &str, limit: usize) -> ParsedDiff {
     let mut d = ParsedDiff::default();
     let (mut old, mut new) = (0u32, 0u32);
     let mut in_hunk = false;
+    let mut bytes = 0usize;
     for line in raw.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
         if line.starts_with("Binary files ") || line == "GIT binary patch" {
@@ -166,8 +171,15 @@ pub fn parse_unified_diff(raw: &str, limit: usize) -> ParsedDiff {
             }
             _ => (None, None),
         };
-        if d.lines.len() < limit {
-            d.lines.push(DiffLine { kind, old: o, new: n, text: text.to_owned() });
+        if d.lines.len() < limit && bytes < DIFF_MAX_BYTES {
+            let shown: String = if text.chars().count() > DIFF_MAX_LINE_CHARS {
+                d.truncated = true;
+                text.chars().take(DIFF_MAX_LINE_CHARS).chain("… (line shortened)".chars()).collect()
+            } else {
+                text.to_owned()
+            };
+            bytes += shown.len();
+            d.lines.push(DiffLine { kind, old: o, new: n, text: shown });
         } else {
             d.truncated = true;
         }
@@ -526,6 +538,14 @@ mod tests {
         assert_eq!(d.lines.len(), 100);
         assert_eq!(d.total_lines, 5001);
         assert_eq!(d.added, 5000);
+    }
+
+    #[test]
+    fn diff_parser_caps_single_huge_line() {
+        let raw = format!("@@ -0,0 +1 @@\n+{}\n", "x".repeat(5_000_000));
+        let d = parse_unified_diff(&raw, 1500);
+        assert!(d.truncated);
+        assert!(d.lines[1].text.len() < DIFF_MAX_LINE_CHARS + 64);
     }
 
     #[test]

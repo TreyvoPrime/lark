@@ -92,7 +92,7 @@ impl Git {
         S: AsRef<OsStr>,
     {
         let mut cmd = Command::new(&self.git_bin);
-        cmd.arg("--no-optional-locks").arg("-C").arg(&self.dir);
+        cmd.arg("--no-optional-locks").arg("--literal-pathspecs").arg("-C").arg(&self.dir);
         for a in args {
             cmd.arg(a);
         }
@@ -447,11 +447,8 @@ fn inspect_branch(git: &Git) -> Result<RepoInfo, Map<String, Value>> {
     if st.code != 0 {
         return Err(out(code::ERROR, false, format!("Git couldn't read the project status: {}", first_line(&st.stderr))));
     }
-    let dirty = lines_z(&st.stdout)
-        .into_iter()
-        .filter(|e| e.len() > 3)
-        .map(|e| e[3..].to_owned())
-        .collect();
+    // Reuse the -z parser so a rename ("R  new\0old\0") counts once and the old name isn't mangled.
+    let dirty = workspace::parse_status_z(&st.stdout).into_iter().map(|c| c.path).collect();
     Ok(RepoInfo { branch, remote, remote_url, merge_ref, dirty })
 }
 
