@@ -216,15 +216,35 @@ fn check_backend_health(port: u16) -> bool {
     ) else {
         return false;
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    let timeout = Some(Duration::from_millis(500));
+    let _ = stream.set_read_timeout(timeout);
+    let _ = stream.set_write_timeout(timeout);
     let req = format!("GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     if stream.write_all(req.as_bytes()).is_err() {
         return false;
     }
-    let mut buf = [0u8; 512];
-    let n = stream.read(&mut buf).unwrap_or(0);
-    let text = String::from_utf8_lossy(&buf[..n]);
-    text.starts_with("HTTP/1.1 200") || text.starts_with("HTTP/1.0 200")
+    // Read the body as well as the headers. Closing after the first packet can
+    // interrupt the server's response and a 200 alone could be another service.
+    let mut response = String::new();
+    if stream.take(16 * 1024).read_to_string(&mut response).is_err() {
+        return false;
+    }
+    let Some((headers, body)) = response.split_once("\r\n\r\n") else {
+        return false;
+    };
+    let status = headers.split_whitespace().nth(1);
+    let Ok(health) = serde_json::from_str::<serde_json::Value>(body) else {
+        return false;
+    };
+    status == Some("200")
+        && health["ok"].as_bool() == Some(true)
+        && health["channel"].as_str() == Some("desktop")
+}
+
+fn running_backend_port(instance_dir: &Path) -> Option<u16> {
+    let raw = fs::read_to_string(instance_dir.join("desktop.port")).ok()?;
+    let port = raw.split_whitespace().next()?.parse().ok()?;
+    (port != 0 && check_backend_health(port)).then_some(port)
 }
 
 fn open_external_url(url: &str) {
@@ -325,10 +345,16 @@ fn start_and_watch_backend(
     proxy: EventLoopProxy<UserEvent>,
 ) {
     handle.stopping.store(false, Ordering::SeqCst);
-    let port = pick_port();
-    if let Ok(mut p) = handle.port.lock() {
-        *p = port;
+    let instance_dir = lark_home_dir().join("instance");
+    // A legacy launcher may have already started Java before opening the shell.
+    // During an update restart, let Java complete the existing port handoff.
+    if env::var("LARK_REPLACE").as_deref() != Ok("1") && !instance_dir.join("desktop.restart").is_file() {
+        if let Some(port) = running_backend_port(&instance_dir) {
+            let _ = proxy.send_event(UserEvent::BackendReady(port));
+            return;
+        }
     }
+    let port = pick_port();
     let child = match spawn_backend(&root, port, &handle.log_path) {
         Ok(c) => c,
         Err(e) => {
@@ -342,14 +368,23 @@ fn start_and_watch_backend(
 
     thread::spawn(move || {
         let start = Instant::now();
-        let mut ready_sent = false;
+        let mut ready_port = None;
         while !handle.stopping.load(Ordering::SeqCst) {
             // Check if child exited prematurely
             if let Ok(mut g) = handle.child.lock() {
                 if let Some(ref mut c) = *g {
                     if let Ok(Some(status)) = c.try_wait() {
                         if !handle.stopping.load(Ordering::SeqCst) {
-                            if ready_sent && status.success() {
+                            if status.success() {
+                                // A concurrent or legacy launch won the Java instance lock.
+                                if let Some(port) = running_backend_port(&instance_dir) {
+                                    if ready_port != Some(port) {
+                                        let _ = proxy.send_event(UserEvent::BackendReady(port));
+                                    }
+                                    break;
+                                }
+                            }
+                            if ready_port.is_some() && status.success() {
                                 let _ = proxy.send_event(UserEvent::CleanExit);
                             } else {
                                 let _ = proxy.send_event(UserEvent::BackendFailed(format!(
@@ -362,9 +397,9 @@ fn start_and_watch_backend(
                     }
                 }
             }
-            if !ready_sent {
-                if check_backend_health(port) {
-                    ready_sent = true;
+            if ready_port.is_none() {
+                if let Some(port) = running_backend_port(&instance_dir) {
+                    ready_port = Some(port);
                     let _ = proxy.send_event(UserEvent::BackendReady(port));
                 } else if start.elapsed() > Duration::from_secs(20) {
                     let _ = proxy.send_event(UserEvent::BackendFailed(
@@ -735,6 +770,7 @@ fn main() {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(UserEvent::BackendReady(port)) => {
+                *backend.port.lock().unwrap_or_else(|e| e.into_inner()) = port;
                 active_port = Some(port);
                 let _ = webview.load_url(&format!("http://127.0.0.1:{port}/"));
             }
@@ -797,4 +833,45 @@ fn main() {
             _ => {}
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn check_health_response(status: &str, body: &str) -> bool {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let headers = format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        let body = body.to_owned();
+        let server = thread::spawn(move || {
+            use std::io::{BufRead, BufReader};
+
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                    break;
+                }
+            }
+            stream.write_all(headers.as_bytes()).unwrap();
+            stream.write_all(body.as_bytes()).unwrap();
+        });
+        let healthy = check_backend_health(port);
+        server.join().unwrap();
+        healthy
+    }
+
+    #[test]
+    fn recognizes_only_a_healthy_desktop_backend() {
+        assert!(check_health_response("200 OK", r#"{"ok":true,"channel":"desktop"}"#));
+        assert!(!check_health_response("200 OK", r#"{"ok":true,"channel":"portable"}"#));
+        assert!(!check_health_response("200 OK", "some other service"));
+        assert!(!check_health_response("503 Unavailable", r#"{"ok":true,"channel":"desktop"}"#));
+    }
 }

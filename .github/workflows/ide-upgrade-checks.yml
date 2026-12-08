@@ -30,6 +30,9 @@ jobs:
         run: cargo test --manifest-path native/lark-git/Cargo.toml
       - name: Test the Rust account/settings crates (gist allowlist)
         run: cargo test --workspace --manifest-path native/lark-native/Cargo.toml
+      - name: Test native Desktop startup
+        if: runner.os == 'Windows'
+        run: cargo test --locked --manifest-path native/lark-desktop-shell/Cargo.toml
       - name: Build the packaged IDE
         run: bash ./package.sh
       - name: Compile and run isolated integration checks
