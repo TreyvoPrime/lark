@@ -27,6 +27,9 @@ public final class LarkGitCheck {
         RequestFail missing = expectFail(() -> LarkGit.call("changes", tmp, null, 5), 503);
         check(missing.getMessage().contains("Git helper") && missing.getMessage().contains("git pull --ff-only"), "missing helper message");
 
+        // An explicit override is never downloaded or overwritten by self-repair.
+        check(LarkGit.find() == null, "missing override stays missing");
+
         Path helper = Path.of("native/lark-git/target/release/" + LarkGit.binaryName()).toAbsolutePath();
         if (!Files.isRegularFile(helper)) {
             System.out.println("LarkGit checks passed (helper not built; live checks skipped)");
@@ -199,6 +202,14 @@ public final class LarkGitCheck {
         m.invoke(updates, zip, install.resolve("app/lark.jar.pending"), install);
         check(Files.isRegularFile(install.resolve("app/lark-git-linux")), "updater extracts app/lark-git-linux");
         check(Files.isRegularFile(install.resolve("app/lark-git-mac")), "updater extracts app/lark-git-mac");
+        // The on-demand repair path must restore just this platform's helper, without touching
+        // the jar or any other runtime file.
+        Path repairInstall = Files.createDirectories(tmp.resolve("install-repair"));
+        java.lang.reflect.Method repair = Updates.class.getDeclaredMethod("extractGitHelper", Path.class, Path.class);
+        repair.setAccessible(true);
+        check((Boolean) repair.invoke(null, zip, repairInstall), "missing helper is recovered from signed payload");
+        check(Files.isRegularFile(repairInstall.resolve("app").resolve(LarkGit.binaryName())), "repaired helper has platform name");
+        check(!Files.exists(repairInstall.resolve("app/lark.jar")), "helper repair does not replace the jar");
         if (!os.contains("win")) {
             check(Files.isExecutable(install.resolve("app/" + unixName)), "unix helper is executable after update");
             String old = System.getProperty("lark.install");

@@ -82,10 +82,29 @@ final class LarkGit {
                 + "or use the Terminal (for example: git pull --ff-only).";
     }
 
+    /**
+     * A partial update, interrupted copy, or over-eager antivirus can remove the small native
+     * helper while leaving the IDE otherwise usable.  Repair that one signed release payload on
+     * demand instead of making the Git panel a permanent dead end.  An explicit helper override
+     * is intentionally never repaired: it belongs to a developer/test environment, not to the
+     * installed application.
+     */
+    private static boolean repairMissingHelper() {
+        if (!System.getProperty("lark.git.helper", "").isBlank()) return false;
+        try {
+            return new Updates(Settings.load()).repairGitHelper();
+        } catch (RuntimeException ignored) {
+            // Keep the original, actionable missing-helper response if the user is offline or
+            // the signed release payload cannot be retrieved.
+            return false;
+        }
+    }
+
     /** Run one helper request. Never logs the request (it may carry the GitHub token). */
     static Json.Obj call(String op, Path project, Json.Obj fields, long timeoutSeconds) {
         if (!OPS.contains(op)) throw new RequestFail(400, "Unknown Git action.");
         Path helper = find();
+        if (helper == null && repairMissingHelper()) helper = find();
         if (helper == null) throw new RequestFail(503, missingMessage());
         Json.Obj req = new Json.Obj().put("id", 1).put("op", op).put("dir", project.toAbsolutePath().normalize().toString());
         if (fields != null) for (String key : fields.keys()) req.put(key, fields.get(key));

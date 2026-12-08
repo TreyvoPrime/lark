@@ -3436,16 +3436,17 @@ li.CodeMirror-hint-active { background: var(--select); color: var(--text); }
 .bookmark-group-empty { opacity: .7; }
 
 /* ---- 5.0.1 Local Git panel: Pull, Changed files, Switch branch ---- */
-.git-local {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.drawer-body > .git-local {
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
   flex: none;
   max-height: 46vh;
   overflow: auto;
 }
+.git-local > summary, .gh-push > summary { cursor: pointer; font-weight: 600; }
+.git-local[open] > :not(summary) { margin-top: 8px; }
+.gh-push[open] > :not(summary) { margin-top: 8px; }
+.gh-push { display: block; }
 .git-branch-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .git-branch-label { color: var(--muted); font-size: 12px; }
 .git-branch-chip {

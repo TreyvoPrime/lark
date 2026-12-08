@@ -725,7 +725,8 @@
       <button type="button" id="drawer-close" class="drawer-x" aria-label="Close">×</button>
     </div>
     <div class="drawer-body">
-      <section id="git-local" class="git-local" aria-label="Local Git">
+      <details id="git-local" class="git-local" aria-label="Local Git">
+        <summary>Branch and changed files</summary>
         <div class="git-branch-bar">
           <span class="git-branch-label">Branch</span>
           <strong id="git-branch-current" class="git-branch-chip" title="The branch this project is on right now">—</strong>
@@ -746,7 +747,7 @@
           <button type="button" id="git-commit" class="gh-btn" title="Save the staged files as a commit on this branch (it stays on this computer until you push)">Commit staged files</button>
         </div>
         <p id="git-result" class="git-result" role="status" aria-live="polite"></p>
-      </section>
+      </details>
       <section id="gh-signed-out">
         <p class="gh-lead">Sign in with your GitHub account to browse repositories, clone projects, and push updates.</p>
         <div class="gh-connect">
@@ -779,9 +780,8 @@
           </label>
           <div id="gh-repo-list" class="repo-list" role="listbox" aria-label="Repositories"></div>
         </div>
-        <div class="gh-push">
-          <h3>Push project</h3>
-          <p class="gh-hint">Publishes project files, including binary files. Build folders and most hidden files are excluded; supported Git configuration files are included.</p>
+        <details class="gh-push">
+          <summary>Push, pull and new repository</summary>
           <p id="gh-target">Select a repository to push your current project.</p>
           <label class="gh-field">Commit message
             <input id="gh-message" type="text" value="Update from Lark" spellcheck="false">
@@ -793,7 +793,7 @@
             <button type="button" id="gh-new-repo" class="gh-btn">New repository</button>
           </div>
           <p id="gh-result"></p>
-        </div>
+        </details>
       </section>
     </div>
   </aside>

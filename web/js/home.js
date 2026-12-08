@@ -132,7 +132,7 @@
     if (!container) return;
     container.replaceChildren();
 
-    const version = (ctx.settings && ctx.settings.version) || "5.0.1";
+    const version = (ctx.settings && ctx.settings.version) || "5.0.2";
     const projects = Array.isArray(ctx.projects) ? ctx.projects : [];
     const hidden = new Set(readJsonArray(HIDDEN_KEY));
     const pins = new Set(readJsonArray(PINS_KEY));

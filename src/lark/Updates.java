@@ -263,6 +263,34 @@ public final class Updates {
     }
 
     /**
+     * Restore only the platform Git helper from the signed update payload.  This is deliberately
+     * separate from {@link #install(String)}: repairing a missing helper must not replace the
+     * running jar or require a restart.  It is used as a last-resort self-heal by the Git panel.
+     */
+    boolean repairGitHelper() {
+        Path install = installDir();
+        if (install == null || !Files.isDirectory(install)) return false;
+        String feed = resolveFeed();
+        if (feed == null || feed.isBlank()) return false;
+        Path zip = null;
+        try {
+            Api remote = get(normalizeFeed(feed));
+            if (remote.status < 200 || remote.status >= 300 || remote.obj == null) return false;
+            FeedInfo info = parseFeed(feed, remote.obj);
+            if (info.download == null || info.download.isBlank() || info.sha256 == null || info.sha256.isBlank()
+                    || !allowedDownloadUrl(info.download)) return false;
+            zip = Files.createTempFile("lark-git-repair-", ".zip");
+            downloadTo(info.download, zip);
+            if (!info.sha256.trim().equalsIgnoreCase(sha256Hex(zip))) return false;
+            return extractGitHelper(zip, install);
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (zip != null) try { Files.deleteIfExists(zip); } catch (IOException ignored) { }
+        }
+    }
+
+    /**
      * @param allowCustomUrl when false (Wi‑Fi / paired clients), only the feed's download URL is used.
      */
     public Json.Obj install(String downloadUrl, boolean allowCustomUrl) {
@@ -955,6 +983,33 @@ public final class Updates {
         if (!foundJar) {
             throw new RequestFail(400, "That update zip didn't contain lark.jar.");
         }
+    }
+
+    /** Extracts the native Git helper only after the enclosing release zip passed SHA-256 validation. */
+    private static boolean extractGitHelper(Path zip, Path installDir) throws IOException {
+        String[] names = LarkGit.binaryNames();
+        Path root = installDir.toAbsolutePath().normalize();
+        try (ZipInputStream zin = new ZipInputStream(Files.newInputStream(zip))) {
+            ZipEntry entry;
+            while ((entry = zin.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                String name = entry.getName().replace('\\', '/');
+                while (name.startsWith("./")) name = name.substring(2);
+                for (String helper : names) {
+                    if (!name.equals("app/" + helper)) continue;
+                    Path target = ensureInsideInstall(root, root.resolve("app").resolve(helper));
+                    Files.createDirectories(target.getParent());
+                    Path staged = target.resolveSibling(helper + ".pending");
+                    Files.copy(zin, staged, StandardCopyOption.REPLACE_EXISTING);
+                    tryApplyPending(staged, target, target.resolveSibling(helper + ".bak"));
+                    if (!helper.endsWith(".exe")) {
+                        try { target.toFile().setExecutable(true, true); } catch (SecurityException ignored) { }
+                    }
+                    return Files.isRegularFile(target);
+                }
+            }
+        }
+        return false;
     }
 
     private Api get(String url) {

@@ -89,7 +89,7 @@ test("Gist sync allowlist never includes credentials", () => {
 });
 
 test("Version is 5.0.1 everywhere and release notes exist", () => {
-  assert.match(read("src/lark/Settings.java"), /VERSION\s*=\s*"5\.0\.1"/);
+  assert.match(read("src/lark/Settings.java"), /VERSION\s*=\s*"5\.0\.2"/);
   assert.match(read("native/lark-desktop-shell/Cargo.toml"), /version\s*=\s*"5\.0\.1"/);
   assert.match(read("native/lark-git/Cargo.toml"), /version\s*=\s*"5\.0\.1"/);
   assert.match(read("web/js/settings-view.js"), /"5\.0\.1"/);
@@ -126,7 +126,13 @@ test("No tokens or API keys in tracked files or packaged builds", () => {
 test("'Show full diff' really shows the full diff, long lines included, and the note is accurate", () => {
   // Pull the note helper out of app.js and run it.
   const start = app.indexOf("  function diffTruncationNote(");
-  const end = app.indexOf("\n  }\n", start) + 4;
+  // Source checkouts can use either LF or CRLF. Match the function's top-level closing brace
+  // without assuming the line-ending style, otherwise the extracted source is empty on Windows.
+  const closing = /\r?\n  }\r?\n/g;
+  closing.lastIndex = start;
+  const match = closing.exec(app);
+  assert.ok(start >= 0 && match, "diffTruncationNote must be present and extractable");
+  const end = match.index + match[0].length;
   const src = app.slice(start, end);
   const make = (full) => new Function("gitPanel", src + "\nreturn diffTruncationNote;")({ diff: { full } });
   const note = make(false);
