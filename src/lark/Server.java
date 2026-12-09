@@ -940,6 +940,15 @@ public final class Server {
             sendJson(exchange, 200, new Json.Obj().put("ok", true).put("id", id));
             return;
         }
+        if ("/api/extensions".equals(path)) {
+            if (!isLoopbackPeer(exchange)) throw new RequestFail(403, "Extensions are local-only.");
+            if ("GET".equals(method)) sendJson(exchange, 200, LanguageExtensions.list());
+            else if ("POST".equals(method)) {
+                Json.Obj request=body(exchange);
+                sendJson(exchange,200,LanguageExtensions.set(request.str("id",""),request.bool("installed")));
+            } else throw new RequestFail(405,"Unsupported extension request.");
+            return;
+        }
         if ("/api/run".equals(path) && "POST".equals(method)) {
             Json.Obj body = body(exchange);
             String projId = body.str("project", "");
@@ -948,6 +957,13 @@ public final class Server {
             String stdin = body.str("stdin", "");
             if (args.length() > 2_000) throw new RequestFail(400, "Those arguments are too long.");
             if (stdin.length() > 100_000) throw new RequestFail(400, "That input is too long.");
+            if(body.has("languageFile")){
+                if(!isLoopbackPeer(exchange))throw new RequestFail(403,"Language runs are local-only.");
+                Path project=projects.projectDir(projId);
+                var launch=LanguageExtensions.prepare(project,body.str("languageFile",""));
+                String id=runner.startLanguage(project,launch,args,stdin);
+                sendJson(exchange,200,new Json.Obj().put("ok",true).put("id",id));return;
+            }
             String mode = body.has("mode") ? body.str("mode", "smartbuild") : projects.projectBuildMode(projId);
             String id = runner.start(projects.projectDir(projId),
                     body.str("mainClass", ""), args, stdin,
