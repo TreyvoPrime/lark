@@ -1914,7 +1914,7 @@
 
   function modeFor(path) {
     // text/x-java is remapped to the Lua tokenizer (lark-java) when Fengari loads.
-    return path.endsWith(".java") ? "text/x-java" : null;
+    return path.endsWith(".java") ? "text/x-java" : window.LarkExtensions.modeFor(path);
   }
 
   function parentDir(path) {
@@ -6015,6 +6015,8 @@
       return;
     }
     if (sharedGuest) return runSharedCopy();
+    const entry = activePath();
+    if (entry && window.LarkExtensions.forFile(entry) && !entry.toLowerCase().endsWith(".java")) return runLanguageFile(entry);
     await flushSaves();
     renderMains();
     hideSmartBuildNotice();
@@ -6036,6 +6038,30 @@
       setRunning(false);
       toast(err.message);
     }
+  }
+
+  async function runLanguageFile(entry) {
+    if(sharedGuest || window.LarkShareEditing?.sessionActive()) return toast("Language runs are local-workspace only.");
+    const project=state.project.id;
+    try {
+      await window.LarkExtensions.refresh();
+      const pack=window.LarkExtensions.forFile(entry);
+      if(!pack || !pack.installed){await openExtensions(pack?.name || "");return toast("Install the language extension first.");}
+      if(pack.kind==="edit" || !pack.ready)return toast(pack.help);
+      await flushSaves();
+      if(state.project?.id!==project)return;
+      if(pack.kind==="preview"){
+        window.LarkExtensions.preview(entry,state.files.map(f=>({path:f.path,content:docs.get(f.path)?.getValue() ?? f.content ?? ""})));return;
+      }
+      hideSmartBuildNotice();setRunning(true,false);showConsoleTab("output");setConsoleOpen(true);
+      const data=await api("POST","/api/run",{project,languageFile:entry,args:$("args").value,stdin:$("stdin").value});poll(data.id);
+    }catch(e){setRunning(false,false);toast(e.message);}
+  }
+  async function openExtensions(query=""){
+    try{await window.LarkExtensions.open(query,()=>{
+      if(state.active&&cm)cm.setOption("mode",modeFor(state.active));
+      if(state.activeB&&cmB)cmB.setOption("mode",modeFor(state.activeB));
+    });}catch(e){toast(e.message);}
   }
 
   /** Share guests run a private copy of the host's current source on this computer. */
@@ -6183,6 +6209,10 @@
       const job = await api("GET", "/api/run/" + id);
       state.job = job;
       renderConsole(job.output || "");
+      if(job.engine==="language"){
+        if(job.done){setRunning(false,false);return;}
+        setRunning(true,!!job.acceptsInput);state.poll=setTimeout(()=>poll(id),200);return;
+      }
       state.problems = job.problems || [];
       const compiledCleanly = (job.phase === "run" || job.done) && !state.problems.some((problem) => problem.severity === "error");
       if (compiledCleanly && state.compileProblems.some((problem) => problem.severity === "error")) {
@@ -8828,6 +8858,7 @@
 
   async function startDebug() {
     if (!state.project) return toast("Open a project first.");
+    if(activePath() && window.LarkExtensions.forFile(activePath()) && !activePath().toLowerCase().endsWith(".java"))return toast("Debugging for this language is not available yet.");
     await flushSaves();
     const mainClass = $("main-class").value;
     if (!mainClass) return toast("Pick a main class.");
@@ -11230,5 +11261,7 @@
       }
     } catch (_) {}
   });
+  $("extensions-open")?.addEventListener("click",()=>openExtensions());
+  window.LarkExtensions.refresh().then(()=>{if(state.active&&cm)cm.setOption("mode",modeFor(state.active));if(state.activeB&&cmB)cmB.setOption("mode",modeFor(state.activeB));}).catch(()=>{});
   boot();
 })();

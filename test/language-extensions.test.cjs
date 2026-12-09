@@ -1,0 +1,2 @@
+const test=require("node:test"),assert=require("node:assert/strict");require("../web/js/extensions.js");const ext=globalThis.LarkExtensions;
+test("file detection and built-in Java",()=>{for(const [file,id] of [["a.java","java"],["a.py","python"],["a.js","javascript"],["a.css","css"],["a.cpp","cpp"],["a.lua","lua"],["a.html","html"],["a.rs","rust"],["a.go","go"],["a.ts","typescript"],["a.sql","sql"]])assert.equal(ext.forFile(file).id,id);assert.equal(ext.forFile("a.png"),null);assert.equal(ext.modeFor("a.java"),"text/x-java");assert.equal(ext.modeFor("a.py"),null);});

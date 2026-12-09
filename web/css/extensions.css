@@ -1,0 +1,13 @@
+.lark-extension-dialog{width:min(760px,92vw);max-height:84vh;overflow:auto;background:var(--panel,var(--bg));color:var(--text);border:1px solid var(--line,var(--border));border-radius:12px;padding:22px;box-shadow:0 20px 80px #0005}
+.lark-extension-dialog::backdrop{background:#0007}
+.lark-extension-heading,.lark-extension-controls,.lark-extension-row{display:flex;align-items:center;gap:12px}
+.lark-extension-heading{justify-content:space-between}
+.lark-extension-heading h2{margin:0;font-size:20px}
+.lark-extension-muted{color:var(--muted);line-height:1.5}
+.lark-extension-controls input{flex:1;min-width:0}
+.lark-extension-controls input,.lark-extension-controls select{padding:8px 10px}
+.lark-extension-row{padding:12px 0;border-bottom:1px solid var(--line,var(--border))}
+.lark-extension-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border:1px solid var(--line,var(--border));border-radius:9px;font-size:12px;font-weight:700}
+.lark-extension-info{display:flex;flex:1;flex-direction:column;min-width:0;gap:3px}
+.lark-extension-row button,.lark-extension-heading button{padding:6px 12px}
+.lark-extension-preview{width:100%;height:55vh;border:1px solid var(--line,var(--border));background:white}
