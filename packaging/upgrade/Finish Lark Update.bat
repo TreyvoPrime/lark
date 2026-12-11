@@ -24,17 +24,16 @@ tasklist /NH /FI "IMAGENAME eq Lark Desktop.exe" | find /I "Lark Desktop.exe" >n
   exit /b 1
 )
 
-set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-if not exist "%PS%" set "PS=powershell.exe"
 set "PROBLEMS=0"
 
-rem The checker script is stored below the marker line at the end of this file.
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%PS%" set "PS=powershell.exe"
+rem The checker script is the part of this file after the "# LARK-PS-BEGIN" line at the end.
+rem PowerShell finds that marker itself, so the result doesn't depend on how a tool counts lines.
+rem Lines that start with "# LARK-PS" are skipped as well.
 set "CHECK=%TEMP%\lark-finish-check-%RANDOM%%RANDOM%.ps1"
-set "COPY="
-rem The marker appears twice (here and below); the last match is the real one.
-for /f "delims=:" %%L in ('findstr /n /c:"::LARK-PS-BEGIN" "%~f0"') do set "MARK=%%L"
-if not defined MARK goto :no_checker
-more +%MARK% "%~f0" > "%CHECK%"
+"%PS%" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$lines = [IO.File]::ReadAllLines('%~f0'); $at = -1; for ($i = 0; $i -lt $lines.Length; $i++) { if ($lines[$i].Trim() -eq '# LARK-PS-BEGIN') { $at = $i } }; if ($at -lt 0) { exit 1 }; $out = @($lines[($at + 1)..($lines.Length - 1)] | Where-Object { -not $_.TrimStart().StartsWith('# LARK-PS') }); if ($out.Count -eq 0) { exit 1 }; [IO.File]::WriteAllLines('%CHECK%', $out)" >nul 2>&1
+if errorlevel 1 goto :no_checker
 if not exist "%CHECK%" goto :no_checker
 
 call :swap "%ROOT%\app\lark.jar"
@@ -103,7 +102,8 @@ if exist "%~1" (
 )
 exit /b 0
 
-::LARK-PS-BEGIN
+# LARK-PS-BEGIN
+# Lark pending-file checker (extracted from "Finish Lark Update.bat").
 param([string]$Path, [string]$Kind)
 # Exit 0 = complete and valid, 1 = incomplete or damaged, anything else = checker failed.
 $ErrorActionPreference = 'Stop'

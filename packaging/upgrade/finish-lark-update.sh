@@ -44,10 +44,6 @@ except Exception:
 PY
     return $?
   fi
-  if command -v jar >/dev/null 2>&1; then
-    jar tf "$1" >/dev/null 2>&1 && return 0
-    return 1
-  fi
   return 2
 }
 
@@ -74,7 +70,7 @@ swap() {
     *.jar)
       check_jar "$1.pending"; rc=$?
       if [ $rc -eq 2 ]; then
-        echo "Couldn't check $1.pending (no unzip, python3 or jar found), so it was not swapped in."
+        echo "Couldn't check $1.pending (no unzip or python3 found), so it was not swapped in."
         echo "$SETUP_HINT"
         problems=1
         return 0
