@@ -358,7 +358,7 @@ public final class Updates {
             for (Path other : jarTargets(installDir)) {
                 if (other.equals(target)) continue;
                 Path otherPending = other.resolveSibling("lark.jar.pending");
-                Files.copy(extracted, otherPending, StandardCopyOption.REPLACE_EXISTING);
+                stageFile(extracted, otherPending);
                 tryApplyPending(otherPending, other, other.resolveSibling("lark.jar.bak"));
             }
             try {
@@ -773,6 +773,144 @@ public final class Updates {
         }
     }
 
+    /**
+     * Stages one update file safely: writes {@code <name>.part}, checks the byte count against
+     * the zip entry (ZipInputStream also checks the CRC), checks the file structure, and only
+     * then renames it to {@code name}. An interrupted update leaves a {@code .part} file, which
+     * no launcher or swap ever applies.
+     */
+    static void stageEntry(InputStream in, ZipEntry entry, Path dest, String kind) throws IOException {
+        Path part = dest.resolveSibling(dest.getFileName() + ".part");
+        Files.deleteIfExists(part);
+        long written;
+        try (var out = Files.newOutputStream(part)) {
+            written = in.transferTo(out);
+        }
+        long expected = entry == null ? -1 : entry.getSize();
+        if (expected >= 0 && expected != written) {
+            Files.deleteIfExists(part);
+            throw new IOException("The update's " + kind + " is incomplete (" + written + " of " + expected + " bytes).");
+        }
+        if (!validStructure(part, kind)) {
+            Files.deleteIfExists(part);
+            throw new IOException("The update's " + kind + " is damaged, so Lark didn't stage it.");
+        }
+        moveIntoPlace(part, dest);
+    }
+
+    /** Copies an already verified file to {@code dest} through {@code dest.part}. */
+    static void stageFile(Path source, Path dest) throws IOException {
+        Path part = dest.resolveSibling(dest.getFileName() + ".part");
+        Files.copy(source, part, StandardCopyOption.REPLACE_EXISTING);
+        moveIntoPlace(part, dest);
+    }
+
+    private static void moveIntoPlace(Path part, Path dest) throws IOException {
+        try {
+            Files.move(part, dest, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(part, dest, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** A staged file is safe to swap in when its structure is complete and its .sha256 sidecar (if any) matches. */
+    static boolean validStaged(Path file, String kind) {
+        if (!validStructure(file, kind)) return false;
+        Path sidecar = file.resolveSibling(file.getFileName() + ".sha256");
+        if (Files.isRegularFile(sidecar)) {
+            try {
+                String want = Files.readString(sidecar).trim().split("\\s+")[0];
+                return want.equalsIgnoreCase(sha256Hex(file));
+            } catch (IOException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Full-structure check: zip/jar end record and central directory, or a complete PE image / ELF / Mach-O header. */
+    static boolean validStructure(Path file, String kind) {
+        try {
+            if (!Files.isRegularFile(file)) return false;
+            long size = Files.size(file);
+            if (kind.endsWith(".jar") || kind.endsWith(".zip")) return validZip(file, size);
+            if (kind.endsWith(".exe")) return validPe(file, size);
+            if (size < 4) return false;
+            try (InputStream in = Files.newInputStream(file)) {
+                byte[] h = in.readNBytes(4);
+                if (h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F') return true;
+                int be = ((h[0] & 0xff) << 24) | ((h[1] & 0xff) << 16) | ((h[2] & 0xff) << 8) | (h[3] & 0xff);
+                // Mach-O 32/64-bit, both byte orders, and universal binaries.
+                return be == 0xFEEDFACE || be == 0xFEEDFACF || be == 0xCEFAEDFE || be == 0xCFFAEDFE
+                        || be == 0xCAFEBABE || be == 0xBEBAFECA;
+            }
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static boolean validZip(Path file, long size) {
+        if (size < 22) return false;
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(file)) {
+            int tailLen = (int) Math.min(size, 22 + 65535);
+            java.nio.ByteBuffer tail = java.nio.ByteBuffer.allocate(tailLen).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            ch.read(tail, size - tailLen);
+            byte[] t = tail.array();
+            int eocd = -1;
+            for (int i = t.length - 22; i >= 0; i--) {
+                if (t[i] == 'P' && t[i + 1] == 'K' && t[i + 2] == 5 && t[i + 3] == 6) {
+                    int comment = (t[i + 20] & 0xff) | ((t[i + 21] & 0xff) << 8);
+                    if (i + 22 + comment == t.length) { eocd = i; break; }
+                }
+            }
+            if (eocd < 0) return false;
+            long cdSize = u32(t, eocd + 12);
+            long cdOffset = u32(t, eocd + 16);
+            long eocdPos = size - tailLen + eocd;
+            if (cdOffset + cdSize > eocdPos) return false;
+            java.nio.ByteBuffer sig = java.nio.ByteBuffer.allocate(4);
+            if (cdSize > 0 && (ch.read(sig, cdOffset) != 4 || sig.get(0) != 'P' || sig.get(1) != 'K' || sig.get(2) != 1 || sig.get(3) != 2)) {
+                return false;
+            }
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(file.toFile())) {
+                return zf.size() > 0;
+            }
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static boolean validPe(Path file, long size) throws IOException {
+        if (size < 64 + 24) return false;
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(file)) {
+            java.nio.ByteBuffer dos = java.nio.ByteBuffer.allocate(64).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            if (ch.read(dos, 0) != 64 || dos.get(0) != 'M' || dos.get(1) != 'Z') return false;
+            long pe = dos.getInt(0x3C) & 0xffffffffL;
+            if (pe < 64 || pe + 24 > size) return false;
+            java.nio.ByteBuffer head = java.nio.ByteBuffer.allocate(24).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            if (ch.read(head, pe) != 24) return false;
+            if (head.get(0) != 'P' || head.get(1) != 'E' || head.get(2) != 0 || head.get(3) != 0) return false;
+            int sections = head.getShort(6) & 0xffff;
+            int optSize = head.getShort(20) & 0xffff;
+            if (sections == 0 || sections > 96) return false;
+            long table = pe + 24 + optSize;
+            if (table + 40L * sections > size) return false;
+            java.nio.ByteBuffer sec = java.nio.ByteBuffer.allocate(40).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            for (int i = 0; i < sections; i++) {
+                sec.clear();
+                if (ch.read(sec, table + 40L * i) != 40) return false;
+                long rawSize = u32(sec.array(), 16);
+                long rawPtr = u32(sec.array(), 20);
+                if (rawSize > 0 && rawPtr + rawSize > size) return false;
+            }
+            return true;
+        }
+    }
+
+    private static long u32(byte[] b, int i) {
+        return (b[i] & 0xffL) | ((b[i + 1] & 0xffL) << 8) | ((b[i + 2] & 0xffL) << 16) | ((b[i + 3] & 0xffL) << 24);
+    }
+
     /** Lark version stored in a jar (the VERSION constant in lark/Settings.class), or null. */
     static String jarVersion(Path jar) {
         if (jar == null || !Files.isRegularFile(jar)) return null;
@@ -861,6 +999,10 @@ public final class Updates {
             Path target = ensureInsideInstall(base, base.resolve(rel));
             Path pending = target.resolveSibling(target.getFileName() + ".pending");
             if (!Files.isRegularFile(pending)) continue;
+            if (!validStaged(pending, target.getFileName().toString())) {
+                log("Update: ignored a damaged or incomplete " + rel + ".pending.");
+                continue;
+            }
             if (tryApplyPending(pending, target, target.resolveSibling(target.getFileName() + ".bak"))) {
                 applied++;
                 if (!target.getFileName().toString().endsWith(".exe")) {
@@ -878,8 +1020,8 @@ public final class Updates {
                 log("Update: " + base.relativize(jar) + " is the running jar; the launcher swaps it on the next start.");
                 continue;
             }
-            if (!looksLikeJar(pending)) {
-                log("Update: ignored a damaged " + base.relativize(pending) + ".");
+            if (!validStaged(pending, "lark.jar")) {
+                log("Update: ignored a damaged or incomplete " + base.relativize(pending) + ".");
                 continue;
             }
             String staged = jarVersion(pending);
@@ -903,8 +1045,8 @@ public final class Updates {
             Path exe = ensureInsideInstall(base, base.resolve(name));
             Path pending = exe.resolveSibling(name + ".pending");
             if (!Files.isRegularFile(pending)) continue;
-            if (!looksLikeExe(pending)) {
-                log("Update: ignored a damaged " + name + ".pending.");
+            if (!validStaged(pending, name)) {
+                log("Update: ignored a damaged or incomplete " + name + ".pending.");
                 continue;
             }
             if (tryApplyPending(pending, exe, exe.resolveSibling(name + ".bak"))) {
@@ -1307,7 +1449,7 @@ public final class Updates {
                 String base = name.contains("/") ? name.substring(name.lastIndexOf('/') + 1) : name;
                 if ("lark.jar".equals(base)) {
                     Files.createDirectories(jarOut.getParent());
-                    Files.copy(zin, jarOut, StandardCopyOption.REPLACE_EXISTING);
+                    stageEntry(zin, entry, jarOut, "lark.jar");
                     foundJar = true;
                     continue;
                 }
@@ -1315,13 +1457,13 @@ public final class Updates {
                     // Windows launchers lock their own image while running. Stage beside
                     // the install; the native launcher renames .pending into place on boot.
                     Path staged = ensureInsideInstall(root, root.resolve(base + ".pending"));
-                    Files.copy(zin, staged, StandardCopyOption.REPLACE_EXISTING);
+                    stageEntry(zin, entry, staged, base);
                     continue;
                 }
                 if ("app/lark-native.exe".equals(name)) {
                     Path staged = ensureInsideInstall(root, root.resolve("app/lark-native.exe.pending"));
                     Files.createDirectories(staged.getParent());
-                    Files.copy(zin, staged, StandardCopyOption.REPLACE_EXISTING);
+                    stageEntry(zin, entry, staged, "lark-native.exe");
                     Path target = ensureInsideInstall(root, root.resolve("app/lark-native.exe"));
                     tryApplyPending(staged, target, target.resolveSibling("lark-native.exe.bak"));
                     continue;
@@ -1333,7 +1475,7 @@ public final class Updates {
                     String file = name.substring("app/".length());
                     Path staged = ensureInsideInstall(root, root.resolve("app/" + file + ".pending"));
                     Files.createDirectories(staged.getParent());
-                    Files.copy(zin, staged, StandardCopyOption.REPLACE_EXISTING);
+                    stageEntry(zin, entry, staged, file);
                     Path target = ensureInsideInstall(root, root.resolve("app/" + file));
                     tryApplyPending(staged, target, target.resolveSibling(file + ".bak"));
                     if (!file.endsWith(".exe")) {
@@ -1407,7 +1549,7 @@ public final class Updates {
                     Path target = ensureInsideInstall(root, root.resolve("app").resolve(helper));
                     Files.createDirectories(target.getParent());
                     Path staged = target.resolveSibling(helper + ".pending");
-                    Files.copy(zin, staged, StandardCopyOption.REPLACE_EXISTING);
+                    stageEntry(zin, entry, staged, helper);
                     tryApplyPending(staged, target, target.resolveSibling(helper + ".bak"));
                     if (!helper.endsWith(".exe")) {
                         try { target.toFile().setExecutable(true, true); } catch (SecurityException ignored) { }

@@ -19,7 +19,7 @@ Lark 4.9.1 and 5.0 can't finish an update by themselves: their `Lark Desktop.exe
 3. Run it and keep the folder it suggests (`%LOCALAPPDATA%\Programs\Lark`, where Lark is already installed). Setup replaces the program files only. Your settings, themes and projects in `.lark` and your projects folder stay as they are.
 4. Open Lark Desktop. It should say **5.0.3**.
 
-Alternative, if the update already downloaded: close Lark and run **Finish Lark Update.bat** (attached to this release). It switches in the downloaded `.pending` files and keeps the old ones as `.bak`.
+**LarkDesktopSetup.exe is the recommended fix.** Alternative, if you prefer: close Lark, download [Finish Lark Update.bat](https://github.com/TreyvoPrime/lark/blob/main/packaging/upgrade/Finish%20Lark%20Update.bat) from the Lark repository (use its **Download raw file** button), and run it. It switches in the update files Lark already downloaded (the `.pending` files) and keeps the old ones as `.bak`. This file isn't part of the release downloads.
 
 ## If Lark is stuck on 5.0.1 or 5.0.2
 
@@ -27,4 +27,4 @@ Install 5.0.3 with the same steps above. After that, in-app updates work again.
 
 ## If you use the portable zip
 
-Close Lark and unzip the new portable/Desktop zip over your Lark folder, or use **Finish Lark Update.bat** / `finish-lark-update.sh`. Don't delete your `.lark` folder.
+Close Lark and unzip the new portable/Desktop zip over your Lark folder. Don't delete your `.lark` folder.
