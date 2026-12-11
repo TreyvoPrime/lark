@@ -23,6 +23,8 @@ use tao::{
 };
 use wry::{WebContext, WebView, WebViewBuilder};
 
+mod update;
+
 const APP_AUMID: &str = "TreyvoPrime.Lark.Desktop";
 const WINDOW_TITLE: &str = "Lark Desktop";
 
@@ -36,6 +38,10 @@ enum UserEvent {
     CloseConfirmed,
     CleanExit,
     OpenLogs,
+    /// Java exited with update::UPDATE_EXIT_CODE: finish the update, then come back.
+    UpdateRestart,
+    /// A new `Lark Desktop.exe` was swapped in: start it and close this window.
+    RelaunchShell,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -297,6 +303,11 @@ fn spawn_backend(root: &Path, port: u16, log_path: &Path) -> Result<Child, Strin
     if let Some(parent) = log_path.parent() {
         let _ = fs::create_dir_all(parent);
     }
+    // 5.0.3: run a copy so Java never locks app/lark.jar and updates can replace it in place.
+    let jar = match update::stage_run_jar(&jar, &local_data_dir().join("run-desktop")) {
+        Ok(copy) => copy,
+        Err(_) => jar,
+    };
     let log_file = fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -312,6 +323,7 @@ fn spawn_backend(root: &Path, port: u16, log_path: &Path) -> Result<Child, Strin
             "-Dlark.channel=desktop",
             "-Dlark.ui=desktop",
             "-Dlark.nativeShell=1",
+            &format!("-Dlark.shellUpdate={}", update::SHELL_UPDATE_PROTOCOL),
             "-cp",
             &jar.to_string_lossy(),
             "lark.Desktop",
@@ -374,6 +386,10 @@ fn start_and_watch_backend(
             if let Ok(mut g) = handle.child.lock() {
                 if let Some(ref mut c) = *g {
                     if let Ok(Some(status)) = c.try_wait() {
+                        if status.code() == Some(update::UPDATE_EXIT_CODE) && !handle.stopping.load(Ordering::SeqCst) {
+                            let _ = proxy.send_event(UserEvent::UpdateRestart);
+                            break;
+                        }
                         if !handle.stopping.load(Ordering::SeqCst) {
                             if status.success() {
                                 // A concurrent or legacy launch won the Java instance lock.
@@ -535,11 +551,21 @@ mod win32 {
     }
 
     /// Returns false if another native Lark Desktop window is already open (and focuses it).
-    pub fn ensure_single_instance() -> bool {
+    /// `handoff`: this launch is the second half of an update restart, so wait for the
+    /// previous window to close instead of focusing it and quitting (pre-5.0.3 behaviour,
+    /// which made Lark simply close after "Restart to update").
+    pub fn ensure_single_instance(handoff: bool) -> bool {
         let mtx = to_wide("Local\\LarkDesktopNativeShellSingleInstance");
         unsafe {
             let h = CreateMutexW(core::ptr::null(), 1, mtx.as_ptr());
             let err = windows_sys::Win32::Foundation::GetLastError();
+            if err == windows_sys::Win32::Foundation::ERROR_ALREADY_EXISTS && handoff && !h.is_null() {
+                let waited = windows_sys::Win32::System::Threading::WaitForSingleObject(h as _, 20_000);
+                // WAIT_OBJECT_0 (0) or WAIT_ABANDONED (0x80): the old window is gone and we own the lock.
+                if waited == 0 || waited == 0x80 {
+                    return true;
+                }
+            }
             if err == windows_sys::Win32::Foundation::ERROR_ALREADY_EXISTS {
                 let title = to_wide(WINDOW_TITLE);
                 let hwnd = FindWindowW(core::ptr::null(), title.as_ptr());
@@ -609,23 +635,96 @@ mod win32 {
     }
 }
 
-fn apply_pending_files(root: &Path) {
-    for rel in [
-        "app/lark.jar",
-        "app/lark-native.exe",
-        "app/lark-git.exe",
-        "app/lark-desktop-shell.exe",
-    ] {
-        let target = root.join(rel);
-        let pending = root.join(format!("{rel}.pending"));
-        if pending.is_file() {
-            let _ = fs::rename(&pending, &target).or_else(|_| {
-                fs::copy(&pending, &target).map(|_| {
-                    let _ = fs::remove_file(&pending);
-                })
-            });
+fn open_boot_log(log_path: &Path) -> Box<dyn Write> {
+    if let Some(parent) = log_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    match fs::OpenOptions::new().create(true).append(true).open(log_path) {
+        Ok(f) => Box::new(f),
+        Err(_) => Box::new(std::io::sink()),
+    }
+}
+
+/// Asks a leftover 5.0.3+ backend to exit so its jar can be replaced. Older backends answer 404
+/// and keep running; then the swap is retried on the next launch.
+fn release_stale_backend(port: u16) -> bool {
+    let Ok(mut stream) = TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+        Duration::from_millis(350),
+    ) else {
+        return false;
+    };
+    let timeout = Some(Duration::from_millis(800));
+    let _ = stream.set_read_timeout(timeout);
+    let _ = stream.set_write_timeout(timeout);
+    let req = format!(
+        "POST /api/update/release HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Lark: 1\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+    );
+    if stream.write_all(req.as_bytes()).is_err() {
+        return false;
+    }
+    let mut response = String::new();
+    let _ = stream.take(4096).read_to_string(&mut response);
+    if !response.contains("\"exiting\":true") {
+        return false;
+    }
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(8) {
+        if !check_backend_health(port) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(150));
+    }
+    false
+}
+
+/// Finishes a staged update at launch. Returns true when this process should hand over to a
+/// freshly swapped-in `Lark Desktop.exe` instead of opening a window.
+fn finish_update_at_boot(root: &Path, log_path: &Path) -> bool {
+    let mut log = open_boot_log(log_path);
+    if update::has_pending_jar(root) && env::var("LARK_REPLACE").as_deref() != Ok("1") {
+        if let Some(port) = running_backend_port(&lark_home_dir().join("instance")) {
+            let released = release_stale_backend(port);
+            let _ = writeln!(log, "update: asked the running backend on {port} to close: {released}");
         }
     }
+    let report = update::apply_pending_files(root, Duration::from_secs(8), &mut *log);
+    report.swapped_shell() && is_install_shell(root)
+}
+
+/// True when this process is the install's `Lark Desktop.exe` (not a dev build, and not
+/// Linux/Mac, which have no such launcher).
+#[cfg(windows)]
+fn is_install_shell(root: &Path) -> bool {
+    let Ok(me) = env::current_exe() else {
+        return false;
+    };
+    let same_name = me
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase().starts_with("lark desktop.exe"))
+        .unwrap_or(false);
+    let parent_is_root = me
+        .parent()
+        .map(|p| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()) == fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf()))
+        .unwrap_or(false);
+    same_name && parent_is_root
+}
+
+#[cfg(not(windows))]
+fn is_install_shell(_root: &Path) -> bool {
+    false
+}
+
+/// Starts the install's `Lark Desktop.exe` as a hand-off: it waits for this process to
+/// release the single-instance lock instead of just focusing our window.
+fn relaunch_shell(root: &Path) -> bool {
+    let exe = root.join(update::SHELL_EXE);
+    let mut cmd = Command::new(&exe);
+    cmd.current_dir(root).env("LARK_SHELL_HANDOFF", "1");
+    if let Ok(port) = env::var("LARK_PORT") {
+        cmd.env("LARK_PORT", port);
+    }
+    cmd.spawn().is_ok()
 }
 
 fn load_app_icon(root: &Path) -> Option<Icon> {
@@ -639,17 +738,25 @@ fn load_app_icon(root: &Path) -> Option<Icon> {
 }
 
 fn main() {
+    let instance_dir = lark_home_dir().join("instance");
+    let handoff = env::var("LARK_SHELL_HANDOFF").as_deref() == Ok("1")
+        || update::restart_marker_fresh(&instance_dir, Duration::from_secs(90));
     #[cfg(windows)]
     {
         win32::set_aumid();
-        if !win32::ensure_single_instance() {
+        if !win32::ensure_single_instance(handoff) {
             return;
         }
     }
+    #[cfg(not(windows))]
+    let _ = handoff;
 
     let root = find_install_root();
-    apply_pending_files(&root);
     let log_path = local_data_dir().join("logs").join("desktop-boot.log");
+    if finish_update_at_boot(&root, &log_path) && relaunch_shell(&root) {
+        // The new shell waits for this process to exit, then opens the window.
+        return;
+    }
     let win_state = load_window_state();
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
@@ -777,6 +884,30 @@ fn main() {
             Event::UserEvent(UserEvent::BackendFailed(reason)) => {
                 active_port = None;
                 let _ = webview.load_html(&recovery_html(&reason, &backend.log_path));
+            }
+            Event::UserEvent(UserEvent::UpdateRestart) => {
+                backend.kill();
+                let _ = webview.load_html(splash_html());
+                let root_u = root.clone();
+                let proxy_u = proxy.clone();
+                let log_u = backend.log_path.clone();
+                thread::spawn(move || {
+                    let mut log = open_boot_log(&log_u);
+                    let report = update::apply_pending_files(&root_u, Duration::from_secs(15), &mut *log);
+                    if report.swapped_shell() && is_install_shell(&root_u) {
+                        let _ = proxy_u.send_event(UserEvent::RelaunchShell);
+                    } else {
+                        let _ = proxy_u.send_event(UserEvent::RestartBackend);
+                    }
+                });
+            }
+            Event::UserEvent(UserEvent::RelaunchShell) => {
+                save_window_state(&window);
+                if relaunch_shell(&root) {
+                    *control_flow = ControlFlow::Exit;
+                } else {
+                    let _ = proxy.send_event(UserEvent::RestartBackend);
+                }
             }
             Event::UserEvent(UserEvent::RestartBackend) => {
                 backend.kill();

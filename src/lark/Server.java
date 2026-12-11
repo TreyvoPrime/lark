@@ -661,6 +661,13 @@ public final class Server {
             sendJson(exchange, 200, updates.skip(body(exchange).str("version", "")));
             return;
         }
+        if ("/api/update/release".equals(path) && "POST".equals(method)) {
+            // 5.0.3: a newly started Desktop shell asks a leftover backend to exit so it can
+            // swap in a staged lark.jar. Loopback only, and a no-op when nothing is staged.
+            if (!isLoopbackPeer(exchange)) throw new RequestFail(403, "Only this computer can do that.");
+            sendJson(exchange, 200, updates.releaseForPendingUpdate());
+            return;
+        }
         if ("/api/update/restart".equals(path) && "POST".equals(method)) {
             sendJson(exchange, 200, updates.restart());
             return;
