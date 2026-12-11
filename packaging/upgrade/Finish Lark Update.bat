@@ -31,6 +31,9 @@ call :swap "%ROOT%\app\lark-bluetooth.exe"
 call :swap "%ROOT%\Lark Desktop.exe"
 call :swap "%ROOT%\Lark.exe"
 
+rem Remove half-written staging files left by an interrupted update.
+del /f /q "%ROOT%\*.part" "%ROOT%\app\*.part" >nul 2>&1
+
 echo.
 echo Done. Start Lark Desktop again. If it still shows the old version, run
 echo LarkDesktopSetup.exe from https://github.com/TreyvoPrime/lark/releases/latest
@@ -38,8 +41,21 @@ echo and install it into the same folder.
 pause
 exit /b 0
 
+rem A staged file must be non-empty and start with MZ (.exe) or PK (.jar).
+:valid
+for %%A in ("%~1.pending") do if "%%~zA"=="0" exit /b 1
+set "MAGIC=4D5A"
+if /I "%~2"==".jar" set "MAGIC=504B"
+powershell -NoProfile -NonInteractive -Command "try { $f = [IO.File]::OpenRead('%~1.pending'); $b = New-Object byte[] 2; $n = $f.Read($b, 0, 2); $f.Close(); if ($n -eq 2 -and ('{0:X2}{1:X2}' -f $b[0], $b[1]) -eq '%MAGIC%') { exit 0 } else { exit 1 } } catch { exit 1 }"
+exit /b %errorlevel%
+
 :swap
 if not exist "%~1.pending" exit /b 0
+call :valid "%~1" "%~x1"
+if errorlevel 1 (
+  echo Skipped "%~1.pending" - it looks empty or incomplete. Run LarkDesktopSetup.exe instead.
+  exit /b 0
+)
 if exist "%~1.bak" del /f /q "%~1.bak" >nul 2>&1
 if exist "%~1" ren "%~1" "%~nx1.bak" >nul 2>&1
 if exist "%~1" (

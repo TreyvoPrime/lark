@@ -19,6 +19,7 @@ root=$(pwd)
 version=$(sed -n 's/.*VERSION = "\([^"]*\)".*/\1/p' src/lark/Settings.java | head -n 1)
 default_notes="Lark ${version}: fixes in-app updates. Lark now finishes installing a downloaded update, puts back missing Git and helper files, and portable copies keep updating. Stuck on 4.9.1 or 5.0? Close Lark and run LarkDesktopSetup.exe from this release. Your settings and projects are kept."
 notes=${LARK_UPDATE_NOTES:-$default_notes}
+export LARK_UPDATE_NOTES="$notes"
 feed_base=${LARK_UPDATE_BASE:-}
 cache=${LARK_JDK_CACHE:-"$root/release/.jdk-cache"}
 mkdir -p "$cache" release

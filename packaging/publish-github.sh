@@ -8,7 +8,7 @@ REPO_NAME="${LARK_GITHUB_REPO:-lark}"
 VISIBILITY="${LARK_GITHUB_VISIBILITY:-public}"
 VERSION=$(sed -n 's/.*VERSION = "\([^"]*\)".*/\1/p' src/lark/Settings.java | head -n 1)
 TAG="v${VERSION}"
-NOTES="${LARK_UPDATE_NOTES:-Lark ${VERSION}: Desktop and Executable updates. Hardened launchers, buried runtime, SHA-256 updates.}"
+NOTES="${LARK_UPDATE_NOTES:-Lark ${VERSION}: fixes in-app updates. Lark now finishes installing a downloaded update, puts back missing Git and helper files, and portable copies keep updating. Stuck on 4.9.1 or 5.0? Close Lark and run LarkDesktopSetup.exe from this release. Your settings and projects are kept.}"
 
 if ! gh auth status >/dev/null 2>&1; then
   echo "Sign in first: gh auth login"

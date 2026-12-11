@@ -22,6 +22,15 @@ if pgrep -f "$ROOT/app/lark.jar" >/dev/null 2>&1; then
 fi
 swap() {
   [ -f "$1.pending" ] || return 0
+  magic=$(head -c 2 "$1.pending" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  case "$1" in
+    *.jar) want=504b ;;
+    *) want="" ;;
+  esac
+  if [ ! -s "$1.pending" ] || { [ -n "$want" ] && [ "$magic" != "$want" ]; }; then
+    echo "Skipped $1.pending - it looks empty or incomplete. Re-download Lark instead."
+    return 0
+  fi
   [ -f "$1" ] && cp -p "$1" "$1.bak"
   if mv -f "$1.pending" "$1"; then echo "Updated $1"; else echo "Couldn't replace $1"; fi
 }
@@ -31,4 +40,5 @@ swap "$ROOT/app/lark-native"
 swap "$ROOT/app/lark-git"
 swap "$ROOT/app/lark-git-linux"
 swap "$ROOT/app/lark-git-mac"
+rm -f "$ROOT"/*.part "$ROOT"/app/*.part 2>/dev/null
 echo "Done. Start Lark again."

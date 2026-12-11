@@ -106,6 +106,9 @@ running_done:
   Delete "$INSTDIR\app\lark-git.exe.pending"
   Delete "$INSTDIR\app\lark-bluetooth.exe.pending"
   Delete "$INSTDIR\app\lark-desktop-shell.exe.pending"
+  ; Half-written staging files from an interrupted 5.0.3+ update.
+  Delete "$INSTDIR\*.part"
+  Delete "$INSTDIR\app\*.part"
 
   ; Bury runtime folders so the install dir stays clear.
   SetFileAttributes "$INSTDIR\app" HIDDEN
