@@ -167,8 +167,9 @@ public final class Check {
     private static void desktopUpdateStagesLockedExe() throws Exception {
         Path dir = Files.createTempDirectory("lark-desk-upd");
         Path zip = dir.resolve("update.zip");
-        byte[] jarBytes = "fake-jar".getBytes(StandardCharsets.UTF_8);
-        byte[] exeBytes = "fake-exe".getBytes(StandardCharsets.UTF_8);
+        // 5.0.3: staged files must be structurally valid, so use a tiny real jar and a minimal PE.
+        byte[] jarBytes = tinyJar();
+        byte[] exeBytes = tinyPe();
         try (ZipOutputStream zout = new ZipOutputStream(Files.newOutputStream(zip))) {
             zout.putNextEntry(new ZipEntry("app/lark.jar"));
             zout.write(jarBytes);
@@ -191,9 +192,10 @@ public final class Check {
             extract.setAccessible(true);
             extract.invoke(new Updates(Settings.load()), zip, jarOut, dir);
             assertTrue(Files.isRegularFile(jarOut), "lark.jar.extracted missing");
-            eq(Files.readString(jarOut), "fake-jar");
+            assertTrue(java.util.Arrays.equals(Files.readAllBytes(jarOut), jarBytes), "lark.jar.extracted content differs");
             assertTrue(Files.isRegularFile(dir.resolve("Lark Desktop.exe.pending")), "exe.pending missing");
-            eq(Files.readString(dir.resolve("Lark Desktop.exe.pending")), "fake-exe");
+            assertTrue(java.util.Arrays.equals(Files.readAllBytes(dir.resolve("Lark Desktop.exe.pending")), exeBytes), "exe.pending content differs");
+            assertTrue(!Files.exists(dir.resolve("Lark Desktop.exe.pending.part")), "staging .part left behind");
             // Live exe must stay untouched so a locked Windows image doesn't abort the update.
             eq(Files.readString(dir.resolve("Lark Desktop.exe")), "old-exe");
             assertTrue(Files.isRegularFile(dir.resolve("app").resolve("desktop.marker")), "marker missing");
@@ -201,6 +203,27 @@ public final class Check {
             System.clearProperty("lark.desktop");
             System.clearProperty("lark.install");
         }
+    }
+
+    private static byte[] tinyJar() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(bytes)) {
+            z.putNextEntry(new ZipEntry("lark/Settings.class"));
+            z.write("fixture".getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+        }
+        return bytes.toByteArray();
+    }
+
+    private static byte[] tinyPe() {
+        byte[] v = new byte[200];
+        v[0] = 'M'; v[1] = 'Z';
+        v[0x3C] = 64;
+        v[64] = 'P'; v[65] = 'E';
+        v[70] = 1; // one section
+        v[88 + 16] = (byte) (200 - 128); // section raw size
+        v[88 + 20] = (byte) 128; // section raw offset
+        return v;
     }
 
     private static void eq(Object actual, Object expected) {

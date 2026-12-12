@@ -89,7 +89,7 @@ test("Gist sync allowlist never includes credentials", () => {
 });
 
 test("Version is 5.0.1 everywhere and release notes exist", () => {
-  assert.match(read("src/lark/Settings.java"), /VERSION\s*=\s*"5\.0\.2"/);
+  assert.match(read("src/lark/Settings.java"), /VERSION\s*=\s*"5\.0\.3"/);
   assert.match(read("native/lark-desktop-shell/Cargo.toml"), /version\s*=\s*"5\.0\.1"/);
   assert.match(read("native/lark-git/Cargo.toml"), /version\s*=\s*"5\.0\.1"/);
   assert.match(read("web/js/settings-view.js"), /"5\.0\.1"/);

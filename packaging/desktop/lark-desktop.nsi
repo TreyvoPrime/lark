@@ -3,6 +3,8 @@
 
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "StrFunc.nsh"
+${StrLoc}
 !include "x64.nsh"
 
 !ifndef LARK_VERSION
@@ -64,6 +66,26 @@ Section "Lark Desktop" SecMain
   Abort
 wv2_ok:
 
+  ; 5.0.3: upgrading in place. If Lark is still running its files are locked and the copy
+  ; would be incomplete, so ask the user to close it first.
+  nsExec::ExecToStack 'tasklist /NH /FI "IMAGENAME eq Lark Desktop.exe"'
+  Pop $0
+  Pop $1
+  StrCmp $0 "error" running_done
+  ${StrLoc} $2 "$1" "Lark Desktop.exe" ">"
+  StrCmp $2 "" running_done
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Lark Desktop is still running.$\r$\n$\r$\nClose every Lark window, then click Retry. Your settings and projects are kept." IDRETRY wv2_ok
+  Abort
+running_done:
+
+  ; 5.0.3: keep a copy of the previous runtime (jar, helpers, launcher) before replacing it.
+  ; Settings (~/.lark) and projects are never touched by Setup.
+  StrCpy $3 "$LOCALAPPDATA\Lark\backup-before-${LARK_VERSION}"
+  CreateDirectory "$3"
+  CopyFiles /SILENT "$INSTDIR\Lark Desktop.exe" "$3\"
+  CreateDirectory "$3\app"
+  CopyFiles /SILENT "$INSTDIR\app\*.*" "$3\app\"
+
   ; Wipe previous runtime and obsolete Edge --app recovery profiles (preserve ~/.lark & Documents\Lark Projects).
   RMDir /r "$INSTDIR\jdk"
   RMDir /r "$INSTDIR\app"
@@ -73,6 +95,28 @@ wv2_ok:
   Delete "$INSTDIR\Lark Enterprise.exe"
 
   File /r "${LARK_PAYLOAD}\*.*"
+
+  ; 5.0.3: drop update files an earlier failed update left staged, so the new Lark never
+  ; swaps an older staged copy back in on its next launch.
+  Delete "$INSTDIR\Lark Desktop.exe.pending"
+  Delete "$INSTDIR\Lark.exe.pending"
+  Delete "$INSTDIR\app\lark.jar.pending"
+  Delete "$INSTDIR\lark.jar.pending"
+  Delete "$INSTDIR\app\lark-native.exe.pending"
+  Delete "$INSTDIR\app\lark-git.exe.pending"
+  Delete "$INSTDIR\app\lark-bluetooth.exe.pending"
+  Delete "$INSTDIR\app\lark-desktop-shell.exe.pending"
+  ; Half-written staging files from an interrupted 5.0.3+ update.
+  Delete "$INSTDIR\Lark Desktop.exe.pending.part"
+  Delete "$INSTDIR\Lark.exe.pending.part"
+  Delete "$INSTDIR\app\lark.jar.extracted.part"
+  Delete "$INSTDIR\app\lark.jar.pending.part"
+  Delete "$INSTDIR\lark.jar.extracted.part"
+  Delete "$INSTDIR\lark.jar.pending.part"
+  Delete "$INSTDIR\app\lark-native.exe.pending.part"
+  Delete "$INSTDIR\app\lark-git.exe.pending.part"
+  Delete "$INSTDIR\app\lark-bluetooth.exe.pending.part"
+  Delete "$INSTDIR\app\lark-desktop-shell.exe.pending.part"
 
   ; Bury runtime folders so the install dir stays clear.
   SetFileAttributes "$INSTDIR\app" HIDDEN

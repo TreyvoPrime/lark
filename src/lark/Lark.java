@@ -16,6 +16,12 @@ public final class Lark {
                 return;
             }
         }
+        // 5.0.3: the portable entry point never runs as Desktop, even if an older update
+        // dropped an app/desktop.marker into this folder (see Desktop.isDesktop()).
+        if (System.getProperty("lark.desktop") == null && System.getProperty("lark.channel") == null) {
+            System.setProperty("lark.entry", "portable");
+        }
+        Updates.applyPendingOnBoot();
         try {
             boot(args);
         } catch (Throwable t) {

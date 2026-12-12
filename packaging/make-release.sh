@@ -17,7 +17,9 @@ done
 ./package.sh
 root=$(pwd)
 version=$(sed -n 's/.*VERSION = "\([^"]*\)".*/\1/p' src/lark/Settings.java | head -n 1)
-notes=${LARK_UPDATE_NOTES:-"Lark ${version}: Desktop and Executable updates with Lark Share collaboration."}
+default_notes="Lark ${version}: fixes in-app updates. Lark now finishes installing a downloaded update, puts back missing Git and helper files, and portable copies keep updating. Stuck on 4.9.1 or 5.0? Close Lark and run LarkDesktopSetup.exe from this release. Your settings and projects are kept."
+notes=${LARK_UPDATE_NOTES:-$default_notes}
+export LARK_UPDATE_NOTES="$notes"
 feed_base=${LARK_UPDATE_BASE:-}
 cache=${LARK_JDK_CACHE:-"$root/release/.jdk-cache"}
 mkdir -p "$cache" release
@@ -31,35 +33,7 @@ else
   feed_base="$github_release"
 fi
 
-cat > release/update.json <<EOF
-{
-  "version": "$version",
-  "notes": "$notes",
-  "page": "https://treyvoprime.github.io/lark-download/",
-  "downloads": {
-    "windows": "$feed_base/lark-desktop-update.zip",
-    "mac": "$feed_base/lark-desktop-update.zip",
-    "linux": "$feed_base/lark-desktop-update.zip",
-    "any": "$feed_base/lark-desktop-update.zip",
-    "desktop": "$feed_base/lark-desktop-update.zip",
-    "desktop-windows": "$feed_base/lark-desktop-update.zip",
-    "desktop-mac": "$feed_base/lark-desktop-update.zip",
-    "desktop-linux": "$feed_base/lark-desktop-update.zip",
-    "executable": "$feed_base/lark-executable-update.zip",
-    "executable-windows": "$feed_base/lark-executable-update.zip"
-  },
-  "desktop": {
-    "windows": "$feed_base/LarkDesktopSetup.exe",
-    "windows-zip": "$feed_base/lark-desktop-windows.zip",
-    "mac": "$feed_base/lark-desktop-mac.zip",
-    "linux": "$feed_base/lark-desktop-linux.zip"
-  },
-  "executable": {
-    "windows": "$feed_base/lark-executable-windows.zip"
-  },
-  "sha256": {}
-}
-EOF
+python3 packaging/update-feed.py write release/update.json "$version" "$feed_base"
 
 chmod +x packaging/make-desktop.sh packaging/make-executable.sh
 
@@ -122,5 +96,8 @@ print("Wrote SHA-256 sidecars for release downloads")
 PY
 
 ls -lh release/*.zip release/*.exe release/update.json 2>/dev/null | head -50
+# Refuse to ship a feed that old clients can't read.
+python3 packaging/update-feed.py check release/update.json "$version"
+
 echo "Version $version"
 echo "Tracks: Desktop (Setup) · Executable (Lark.exe)"

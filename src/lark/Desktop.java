@@ -34,6 +34,7 @@ public final class Desktop {
         if (System.getProperty("lark.ui") == null || System.getProperty("lark.ui").isBlank()) {
             System.setProperty("lark.ui", "jar");
         }
+        Updates.applyPendingOnBoot();
         try {
             boot(args);
         } catch (Throwable t) {
@@ -66,6 +67,9 @@ public final class Desktop {
             String e = env.trim();
             if (CHANNEL.equalsIgnoreCase(e) || "enterprise".equalsIgnoreCase(e)) return true;
         }
+        // A portable launch (lark.Lark main) ignores stray desktop markers that pre-5.0.3
+        // updates copied into portable folders.
+        if ("portable".equals(System.getProperty("lark.entry"))) return false;
         try {
             java.nio.file.Path dir = Updates.installDir();
             if (dir != null) {
