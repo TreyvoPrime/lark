@@ -97,6 +97,36 @@ public final class Runner {
         return id;
     }
 
+    public String startLanguage(Path project, LanguageExtensions.Launch launch, String args, String stdin) {
+        String id=UUID.randomUUID().toString(), key=project.toAbsolutePath().toString();
+        Job job=new Job(id);job.projectKey=key;job.engine="language";job.mode=launch.pack().id();
+        jobs.put(id,job);prune();
+        for(Job old:jobs.values())if(old!=job&&key.equals(old.projectKey)&&!old.done)old.cancel();
+        pool.submit(()->{
+            Path tmp=null;
+            try{
+                synchronized(locks.computeIfAbsent(key,k->new Object())){
+                    if(job.cancelled){job.finish(-1);return;}
+                    Path binary=null;
+                    if(launch.pack().kind().equals("compile")){
+                        tmp=Files.createTempDirectory("lark-language-");
+                        binary=tmp.resolve(LanguageExtensions.windows()?"program.exe":"program");
+                        job.phase="compile";job.append("> Compiling "+launch.pack().name()+"\n");
+                        int code=executeProcess(LanguageExtensions.compile(launch,binary),project,"",60,job,null,null,true);
+                        if(code!=0||job.cancelled){job.category=job.cancelled?"BUILD_CANCELLED":"CODE_ERROR";job.finish(job.cancelled?-1:code);return;}
+                    }
+                    if(job.cancelled){job.finish(-1);return;}
+                    job.phase="run";job.append("> Running "+launch.source().getFileName()+"\n");
+                    int exit=executeProcess(LanguageExtensions.run(launch,binary,args),project,stdin,0,job,null,null,true);
+                    if(!job.cancelled)job.append("\n— exited "+exit+"\n");
+                    job.category=job.cancelled?"BUILD_CANCELLED":exit==0?"NONE":"CODE_ERROR";job.finish(job.cancelled?-1:exit);
+                }
+            }catch(Exception e){job.category="LARK_INTERNAL_ERROR";job.append("Language run failed: "+e.getMessage()+"\n");job.finish(1);}
+            finally{if(tmp!=null)try{Projects.deleteTree(tmp);}catch(IOException ignored){}}
+        });
+        return id;
+    }
+
     /**
      * Compiles and runs a single throwaway Java source (Scratch pad).
      * Source must already be a complete compilation unit with a main method.
@@ -410,7 +440,7 @@ public final class Runner {
         try {
             process = builder.start();
         } catch (IOException e) {
-            job.append("Lark can't find the Java tools. Install a JDK and start Lark again.\n");
+            job.append("language".equals(job.engine)?"Couldn't start the language tool. Check PATH.\n":"Lark can't find the Java tools. Install a JDK and start Lark again.\n");
             return 127;
         }
         job.process = process;

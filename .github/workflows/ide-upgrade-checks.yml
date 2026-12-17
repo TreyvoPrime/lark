@@ -50,6 +50,12 @@ jobs:
             java -cp "$classpath" "lark.$check"
           done
           LARK_HOME="$RUNNER_TEMP/lark-settings-check" java -cp "$classpath" lark.SettingsMinimapCheck
+      - name: Test official language extensions
+        run: |
+          javac --release 17 -encoding UTF-8 -cp dist/lark.jar -d build/test test/LanguageExtensionsCheck.java
+          case "$RUNNER_OS" in Windows) classpath='dist/lark.jar;build/test';; *) classpath='dist/lark.jar:build/test';; esac
+          LARK_HOME="$RUNNER_TEMP/lark-language-check" java -cp "$classpath" lark.LanguageExtensionsCheck
+          node --test test/language-extensions.test.cjs
       - name: Run editor and collaboration regressions
         run: node --test test/java-parse.test.js test/diagnostic-range.test.cjs test/file-save.test.cjs test/share-document.test.cjs test/share-scroll.test.cjs test/theme-palettes.test.cjs test/site-releases.test.cjs test/terminal-input.test.cjs test/project-watch-ui.test.cjs test/lark501.test.cjs
   lark-git-macos:
