@@ -360,7 +360,9 @@ fn start_and_watch_backend(
     let instance_dir = lark_home_dir().join("instance");
     // A legacy launcher may have already started Java before opening the shell.
     // During an update restart, let Java complete the existing port handoff.
-    if env::var("LARK_REPLACE").as_deref() != Ok("1") && !instance_dir.join("desktop.restart").is_file() {
+    if env::var("LARK_REPLACE").as_deref() != Ok("1")
+        && !update::restart_marker_fresh(&instance_dir, Duration::from_secs(90))
+    {
         if let Some(port) = running_backend_port(&instance_dir) {
             let _ = proxy.send_event(UserEvent::BackendReady(port));
             return;
@@ -417,7 +419,7 @@ fn start_and_watch_backend(
                 if let Some(port) = running_backend_port(&instance_dir) {
                     ready_port = Some(port);
                     let _ = proxy.send_event(UserEvent::BackendReady(port));
-                } else if start.elapsed() > Duration::from_secs(20) {
+                } else if start.elapsed() > Duration::from_secs(45) {
                     let _ = proxy.send_event(UserEvent::BackendFailed(
                         "Timed out waiting for Lark backend to become ready on loopback.".to_owned(),
                     ));
@@ -536,6 +538,7 @@ mod win32 {
     }
 
     use super::{APP_AUMID, WINDOW_TITLE};
+    use std::time::{Duration, Instant};
 
     static JOB_HANDLE: OnceLock<isize> = OnceLock::new();
 
@@ -559,24 +562,34 @@ mod win32 {
         unsafe {
             let h = CreateMutexW(core::ptr::null(), 1, mtx.as_ptr());
             let err = windows_sys::Win32::Foundation::GetLastError();
-            if err == windows_sys::Win32::Foundation::ERROR_ALREADY_EXISTS && handoff && !h.is_null() {
-                let waited = windows_sys::Win32::System::Threading::WaitForSingleObject(h as _, 20_000);
-                // WAIT_OBJECT_0 (0) or WAIT_ABANDONED (0x80): the old window is gone and we own the lock.
-                if waited == 0 || waited == 0x80 {
-                    return true;
-                }
+            if h.is_null() {
+                show_startup_error("Could not create the Lark Desktop instance lock. Try opening Lark again.");
+                return false;
             }
             if err == windows_sys::Win32::Foundation::ERROR_ALREADY_EXISTS {
                 let title = to_wide(WINDOW_TITLE);
-                let hwnd = FindWindowW(core::ptr::null(), title.as_ptr());
-                if !hwnd.is_null() {
-                    ShowWindow(hwnd, SW_RESTORE);
-                    SetForegroundWindow(hwnd);
+                // A second launch can race the previous process exiting or starting.
+                let deadline = Instant::now() + Duration::from_secs(if handoff { 25 } else { 12 });
+                loop {
+                    if !handoff {
+                        let hwnd = FindWindowW(core::ptr::null(), title.as_ptr());
+                        if !hwnd.is_null() {
+                            ShowWindow(hwnd, SW_RESTORE);
+                            SetForegroundWindow(hwnd);
+                            CloseHandle(h as _);
+                            return false;
+                        }
+                    }
+                    let waited = windows_sys::Win32::System::Threading::WaitForSingleObject(h as _, 250);
+                    if waited == 0 || waited == 0x80 {
+                        return true;
+                    }
+                    if waited != 258 || Instant::now() >= deadline {
+                        CloseHandle(h as _);
+                        show_startup_error("Another Lark Desktop process is still starting or did not close properly. If no Lark window is visible, close only Lark Desktop in Task Manager and try again.");
+                        return false;
+                    }
                 }
-                if !h.is_null() {
-                    CloseHandle(h as _);
-                }
-                return false;
             }
         }
         true
@@ -623,6 +636,12 @@ mod win32 {
                 );
             }
         }
+    }
+
+    pub fn show_startup_error(message: &str) {
+        let title = to_wide("Lark Desktop — Startup");
+        let msg = to_wide(message);
+        unsafe { MessageBoxW(core::ptr::null_mut(), msg.as_ptr(), title.as_ptr(), MB_ICONERROR); }
     }
 
     pub fn show_webview2_missing_dialog(err: &str) -> bool {
@@ -738,6 +757,12 @@ fn load_app_icon(root: &Path) -> Option<Icon> {
 }
 
 fn main() {
+    let log_path = local_data_dir().join("logs").join("desktop-boot.log");
+    let _ = writeln!(open_boot_log(&log_path), "\nStartup attempt: pid={} time={:?}", std::process::id(), std::time::SystemTime::now());
+    let panic_log = log_path.clone();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = writeln!(open_boot_log(&panic_log), "startup panic: {info}");
+    }));
     let instance_dir = lark_home_dir().join("instance");
     let handoff = env::var("LARK_SHELL_HANDOFF").as_deref() == Ok("1")
         || update::restart_marker_fresh(&instance_dir, Duration::from_secs(90));
@@ -745,6 +770,7 @@ fn main() {
     {
         win32::set_aumid();
         if !win32::ensure_single_instance(handoff) {
+            let _ = writeln!(open_boot_log(&log_path), "Startup redirected to existing instance or instance lock unavailable");
             return;
         }
     }
@@ -752,7 +778,7 @@ fn main() {
     let _ = handoff;
 
     let root = find_install_root();
-    let log_path = local_data_dir().join("logs").join("desktop-boot.log");
+    let _ = writeln!(open_boot_log(&log_path), "Install root: {}", root.display());
     if finish_update_at_boot(&root, &log_path) && relaunch_shell(&root) {
         // The new shell waits for this process to exit, then opens the window.
         return;
@@ -766,14 +792,24 @@ fn main() {
         .with_title(WINDOW_TITLE)
         .with_inner_size(LogicalSize::new(win_state.width, win_state.height))
         .with_min_inner_size(LogicalSize::new(720, 480))
-        .with_position(LogicalPosition::new(win_state.x, win_state.y))
+        // Let the OS place the window on a currently connected display.
+        // Saved coordinates can be off-screen after a monitor or DPI change.
         .with_maximized(win_state.maximized);
 
     if let Some(icon) = load_app_icon(&root) {
         wb = wb.with_window_icon(Some(icon));
     }
 
-    let window = wb.build(&event_loop).expect("Failed to create Lark Desktop window");
+    let window = match wb.build(&event_loop) {
+        Ok(window) => window,
+        Err(error) => {
+            let message = format!("Failed to create Lark Desktop window: {error}");
+            let _ = writeln!(open_boot_log(&log_path), "{message}");
+            #[cfg(windows)]
+            win32::show_startup_error(&message);
+            return;
+        }
+    };
 
     #[cfg(windows)]
     {
@@ -860,6 +896,7 @@ fn main() {
         Ok(wv) => wv,
         Err(e) => {
             let err_str = e.to_string();
+            let _ = writeln!(open_boot_log(&log_path), "WebView initialization failed: {err_str}");
             #[cfg(windows)]
             if win32::show_webview2_missing_dialog(&err_str) {
                 open_external_url("https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section");
@@ -883,6 +920,8 @@ fn main() {
             }
             Event::UserEvent(UserEvent::BackendFailed(reason)) => {
                 active_port = None;
+                close_pending = false;
+                let _ = writeln!(open_boot_log(&backend.log_path), "Backend startup failed: {reason}");
                 let _ = webview.load_html(&recovery_html(&reason, &backend.log_path));
             }
             Event::UserEvent(UserEvent::UpdateRestart) => {

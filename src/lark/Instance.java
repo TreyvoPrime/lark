@@ -214,16 +214,30 @@ public final class Instance {
             if (!Files.isRegularFile(path)) return null;
             String text = Files.readString(path);
             Files.deleteIfExists(path);
-            for (String line : text.split("\n")) {
-                if (line.startsWith("port=")) {
-                    int port = Integer.parseInt(line.substring(5).trim());
-                    if (port > 0 && port < 65536) return port;
-                }
-            }
+            return validRestartPort(text, channel, System.currentTimeMillis());
         } catch (Exception ignored) {
             // ignore
         }
         return null;
+    }
+
+    /** Reject stale, malformed, or wrong-channel restart markers after a crash or long idle period. */
+    static Integer validRestartPort(String text, String expectedChannel, long now) {
+        try {
+            int port = -1;
+            long timestamp = -1;
+            String markerChannel = "";
+            for (String line : text.split("\\R")) {
+                if (line.startsWith("port=")) port = Integer.parseInt(line.substring(5).trim());
+                else if (line.startsWith("channel=")) markerChannel = line.substring(8).trim();
+                else if (line.startsWith("ts=")) timestamp = Long.parseLong(line.substring(3).trim());
+            }
+            if (port < 1 || port > 65535 || !expectedChannel.equals(markerChannel)
+                    || timestamp <= 0 || timestamp > now || now - timestamp > 90_000) return null;
+            return port;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     public static void releaseQuietly() {
